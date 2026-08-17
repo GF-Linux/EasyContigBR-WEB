@@ -1,25 +1,14 @@
-'''
-auth_re.py : Quem é o usuario, e se ele pode entrar.
-
-Dois provedores atrás da mesma requisção 
-
-#! 'dev' - digita o email e entra, Só para desenvolvimento local
-
-#! 'google' - Outh do google, como pedido na reunião com Felipe, gov e sigaa descartados
-
-
-'EASYCONTIG_DOMINIO=ufrrj.br, restringe a entrada ao dominio da UFRRJ, dessa forma permite
-utilizar o login google, um serviço comum. O google prova quem é e o Dominio decide quenm entra
-
-Oq ele faz ? 
-1. manda para o google, que pede login e senha, e devolve um token
-2. o token é enviado para o servidor, que pede para o google validar, e devolve o email do usuario
-3. o email é verificado se é do dominio permitido, e se sim, o usuario é criado e logado, se não, o acesso é negado
-
-#* Autor: Gustavo Gonçalves Freitas - LHV
-#* Copyright (c) 2026 Gustavo Gonçalves Freitas. Todos os direitos reservados.
-
-'''
+#? AUTENTICAÇÃO — Decisão sobre quem entra 06/08/2026
+#!
+#! 1. Quem é o usuário, e se ele pode entrar. Dois provedores atrás da mesma
+#!    requisição.
+#! 2. `dev` — digita o e-mail e entra. SÓ para desenvolvimento local.
+#! 3. `google` — OAuth do Google, como pedido na reunião com o Felipe. Gov.br e
+#!    SIGAA foram descartados.
+#! 4. `EASYCONTIG_DOMINIO=ufrrj.br` restringe a entrada ao domínio da UFRRJ.
+#! 5. A divisão é essa: o Google prova QUEM É, o domínio decide QUEM ENTRA.
+#! 6. ⚠️ A tela de consentimento do Google em "Testando" NÃO restringe ninguém
+#!    (medido em 06/08). Quem barra é o domínio.
 
 
 from __future__ import annotations
