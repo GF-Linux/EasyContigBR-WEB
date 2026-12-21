@@ -410,8 +410,7 @@ def executar(cfg, lote_id, referencia='', geracoes=filogenia.GERACOES, etapa=Non
     grupos, fora = grupos_do_lote(cfg, lote_id, referencia)
 
     if not grupos and not fora:
-        raise ValueError('nenhum consenso encontrado neste lote; a árvore precisa das amostras já montadas — rode o lote primeiro '
-                         'e confira se trabalho/ tem os .fa do tracy')
+        raise ValueError('nenhuma amostra montada nesta corrida; a árvore precisa das amostras já montadas')
 
 
     mrbayes = mrbayes_da_instalacao() if any(grupo.montavel for grupo in grupos) else None  #* so exige o mb se vai usa-lo; e antes de tocar o disco

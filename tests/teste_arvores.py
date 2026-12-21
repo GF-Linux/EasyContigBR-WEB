@@ -720,7 +720,7 @@ def teste_executar_sem_consensos_orienta_em_vez_de_recusar(cfg):
     with pytest.raises(ValueError) as erro:
         executor_de_arvore.executar(cfg, 'L1')
 
-    assert 'rode o lote primeiro' in str(erro.value) and 'trabalho/' in str(erro.value)
+    assert 'precisa das amostras já montadas' in str(erro.value)  #* quem le e a pessoa, na tela: nada de pasta do servidor
 
     assert not pastas.arvore.exists(), 'nada foi criado'
 
@@ -961,6 +961,10 @@ def teste_a_tela_acompanha_a_etapa_e_mostra_a_falha_inteira(bancada):
     assert 'A árvore não foi montada' in pagina.text and 'mb saiu com codigo 1' in pagina.text
 
     assert bancada.instalacao.arvores.pegar(pedido_id).status == FALHOU
+
+    semear(bancada.cfg.pastas_do_lote(lote_id).trabalho, '18S', 4)
+
+    assert 'Tentar de novo' in cliente.get(f'/lotes/{lote_id}/arvore').text, 'sem o botao, uma falha passageira deixava a corrida sem arvore para sempre'
 
 
 
@@ -1254,6 +1258,56 @@ def teste_o_que_nao_e_par_pelo_dna_fica_fora_da_arvore_e_a_tela_diz(cfg, trabalh
     assert resumo['18S']['n'] == 1 and 'am02' in resumo['18S']['recusado'] and 'am01' not in resumo['18S']['recusado']
 
     assert resumo['16S']['n'] == 0 and 'am03' in resumo['16S']['recusado'], 'marcador que ficou vazio tambem aparece'
+
+
+
+
+def teste_a_tela_explica_por_que_nao_ha_botao(bancada):
+
+    #* antes do pedido: quem ficou de fora pelo DNA e dito, e corrida em curso nao vira "nao tem amostras"
+
+    from relatorio import FatosDaAmostra, RelatorioDoLote
+
+    cliente = bancada.entrar()
+
+    lote_id = lote_pronto(bancada)
+
+    pastas = bancada.cfg.pastas_do_lote(lote_id)
+
+    nomes = semear(pastas.trabalho, '18S', 4)
+
+    fatos = FatosDaAmostra(nomes[0])
+
+    fatos.par_pelo_dna = False
+
+    pastas.relatorio_json.write_text(RelatorioDoLote(amostras=[fatos]).para_json())
+
+    pagina = cliente.get(f'/lotes/{lote_id}/arvore').text
+
+    assert '3 de 18S' in pagina and f'1 amostra(s) de fora: {nomes[0]}' in pagina
+
+    em_curso = bancada.instalacao.lotes.novo_lote(EMAIL, 'x', 2)
+
+    pagina = cliente.get(f'/lotes/{em_curso}/arvore').text
+
+    assert 'quando a corrida terminar' in pagina and 'não tem amostras' not in pagina
+
+
+
+
+def teste_par_nao_conferido_continua_na_arvore_e_o_blast_vale_mais_que_o_banco_do_lote(cfg, trabalho, monkeypatch):
+
+    #! None nao e False: com 3 ou mais leituras o par nao e conferido, e tirar essas amostras sumiria com amostra boa
+
+    (trabalho / 'am01.fa').write_text('>Consensus\nACGTACGT\n')
+
+    relatorio_do_lote(cfg, am01=('16S', None))
+
+    monkeypatch.setattr(executor_de_arvore, 'reserva_do_lote', lambda cfg, referencia: '18S')
+
+    grupos, fora = executor_de_arvore.grupos_do_lote(cfg, 'L1')
+
+    assert [(g.marcador, len(g.membros)) for g in grupos] == [('16S', 1)] and not fora
 
 
 

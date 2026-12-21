@@ -313,13 +313,14 @@ def pagina_arvore(request: Request, lote_id: str):
     pedido = instalacao.arvores.do_lote(lote_id)
 
     #* antes de oferecer o botao: quais marcadores dao arvore. com um pedido em curso a tela so espera, e nao precisa disso
-    grupos = executor_de_arvore.grupos_do_lote(instalacao.cfg, lote_id, lote.referencia)[0] if lote.status == PRONTO and not (pedido and pedido.ativo) else []
+    grupos, fora = executor_de_arvore.grupos_do_lote(instalacao.cfg, lote_id, lote.referencia) if lote.status == PRONTO and not (pedido and pedido.ativo) else ([], {})
 
     return comum.TEMPLATES.TemplateResponse(request, 'arvore.html', {
         **instalacao.casca(u),
         'lote': lote,
         'pedido': pedido,
         'grupos': grupos,
+        'avisos_de_fora': [executor_de_arvore.aviso_dos_que_ficaram_fora(amostras) for amostras in fora.values()],
         'resumo': pedido.resumo if pedido else [],
         'recarregar': bool(pedido and pedido.ativo),
         'fila_atendida': instalacao.arvores.fila_atendida() if pedido and pedido.status == fila_de_arvores.NA_FILA else True,
