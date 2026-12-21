@@ -109,7 +109,7 @@ def amostra_ou_404(relatorio, chave):
     fatos = relatorio.amostra(chave)
 
     if fatos is None:
-        raise HTTPException(404, 'amostra não encontrada no lote')
+        raise HTTPException(404, 'amostra não encontrada na corrida')
 
     return fatos
 
@@ -276,7 +276,7 @@ def pedir_arvore(request: Request, lote_id: str):
     lote = instalacao.lote_do_usuario(lote_id, u)
 
     if lote.status != PRONTO:
-        raise HTTPException(409, 'a árvore só pode ser montada depois que o lote terminar')
+        raise HTTPException(409, 'a árvore só pode ser montada depois que a corrida terminar')
 
     instalacao.arvores.novo_pedido(lote_id, u.email)
 
@@ -294,7 +294,7 @@ def pedido_do_usuario(instalacao, lote_id, u):
     pedido = instalacao.arvores.do_lote(lote_id)
 
     if not pedido:
-        raise HTTPException(404, 'nenhuma árvore pedida para este lote')
+        raise HTTPException(404, 'nenhuma árvore pedida para esta corrida')
 
     return pedido
 
@@ -312,10 +312,14 @@ def pagina_arvore(request: Request, lote_id: str):
 
     pedido = instalacao.arvores.do_lote(lote_id)
 
+    #* antes de oferecer o botao: quais marcadores dao arvore. com um pedido em curso a tela so espera, e nao precisa disso
+    grupos = executor_de_arvore.grupos_do_lote(instalacao.cfg, lote_id, lote.referencia)[0] if lote.status == PRONTO and not (pedido and pedido.ativo) else []
+
     return comum.TEMPLATES.TemplateResponse(request, 'arvore.html', {
         **instalacao.casca(u),
         'lote': lote,
         'pedido': pedido,
+        'grupos': grupos,
         'resumo': pedido.resumo if pedido else [],
         'recarregar': bool(pedido and pedido.ativo),
         'fila_atendida': instalacao.arvores.fila_atendida() if pedido and pedido.status == fila_de_arvores.NA_FILA else True,
@@ -370,7 +374,7 @@ def apagar_lote(request: Request, lote_id: str):
     instalacao.lote_do_usuario(lote_id, comum.exigir(request))
 
     if not expurgo_por_retencao.apagar_lote(instalacao.banco, instalacao.cfg.pasta_de_lotes, lote_id):
-        raise HTTPException(409, 'o lote está em uso; tente de novo quando terminar')
+        raise HTTPException(409, 'a corrida está em uso; tente de novo quando terminar')
 
     return RedirectResponse('/', status_code=303)
 
@@ -386,7 +390,7 @@ def arquivo_do_lote(request, lote_id, qual, midia, baixar_como=None):
     lote = instalacao.lote_do_usuario(lote_id, comum.exigir(request))
 
     if lote.status != PRONTO:
-        raise HTTPException(409, f"lote ainda em '{lote.status}'")
+        raise HTTPException(409, f'a corrida ainda não terminou ({lote.status.replace("_", " ")})')
 
     caminho = getattr(instalacao.cfg.pastas_do_lote(lote_id), qual)
 
