@@ -15,6 +15,7 @@ O QUE SE PROTEGE
 """
 
 import multiprocessing
+import sqlite3
 
 from datetime import datetime, timedelta, timezone
 
@@ -699,6 +700,54 @@ def teste_so_uma_arvore_roda_por_vez_e_os_lotes_continuam_em_paralelo(tmp_path):
     arvores.concluir(primeira.id, [], 'a:1')
 
     assert arvores.reivindicar('b:2')
+
+
+
+
+def teste_quem_nasce_durante_a_busca_por_orfaos_nao_perde_o_lote(lotes, monkeypatch):
+
+    #! os vivos eram lidos ANTES da transacao: o trabalhador que nascia e pegava um lote nesse intervalo parecia morto, e o lote era montado duas vezes
+
+    lote_id = lotes.novo_lote(EMAIL, 'x', 1)
+
+    lotes.liberar_para_fila(lote_id, 1)
+
+    transacao = lotes.banco.transacao
+
+    def nasce_um_antes():
+
+        monkeypatch.setattr(lotes.banco, 'transacao', transacao)
+
+        lotes.pulsar('recem:1')
+
+        lotes.reivindicar('recem:1')
+
+        return transacao()
+
+    monkeypatch.setattr(lotes.banco, 'transacao', nasce_um_antes)
+
+    assert lotes.reenfileirar_orfaos(eu='outro:2') == 0 and lotes.pegar(lote_id).trabalhador == 'recem:1'
+
+
+
+
+def teste_pulso_ilegivel_nao_devolve_a_fila_o_que_esta_sendo_montado(lotes):
+
+    #! leitura que falha valia "ninguem vivo": todo lote em curso voltava para a fila
+
+    lote_id = lotes.novo_lote(EMAIL, 'x', 1)
+
+    lotes.liberar_para_fila(lote_id, 1)
+
+    lotes.reivindicar('vivo:1')
+
+    with lotes.banco.conectar() as con:
+        con.execute('DROP TABLE pulso')
+
+    with pytest.raises(sqlite3.Error):
+        lotes.reenfileirar_orfaos(eu='outro:2')
+
+    assert lotes.pegar(lote_id).status == RODANDO
 
 
 
