@@ -668,6 +668,41 @@ def teste_resumo_ilegivel_nao_derruba_a_tela(lotes):
 
 
 
+def teste_so_uma_arvore_roda_por_vez_e_os_lotes_continuam_em_paralelo(tmp_path):
+
+    #! duas arvores ao mesmo tempo prendem os dois trabalhadores no MrBayes, e nenhuma corrida anda
+
+    from easycontig_web.dados.banco_sqlite import BancoSqlite
+    from easycontig_web.processamento.fila_de_arvores import FilaDeArvores
+    from easycontig_web.processamento.fila_de_lotes import FilaDeLotes
+
+    banco = BancoSqlite(tmp_path / 'fila.sqlite3')
+
+    banco.preparar()
+
+    lotes, arvores = FilaDeLotes(banco), FilaDeArvores(banco)
+
+    for _ in range(2):
+
+        lote_id = lotes.novo_lote(EMAIL, 'corrida', 2)
+
+        lotes.liberar_para_fila(lote_id, 2)
+
+        arvores.novo_pedido(lote_id, EMAIL)
+
+    assert lotes.reivindicar('a:1') and lotes.reivindicar('b:2')
+
+    primeira = arvores.reivindicar('a:1')
+
+    assert primeira and arvores.reivindicar('b:2') is None
+
+    arvores.concluir(primeira.id, [], 'a:1')
+
+    assert arvores.reivindicar('b:2')
+
+
+
+
 def main():
 
     #* roda so este arquivo

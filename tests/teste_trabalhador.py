@@ -889,6 +889,44 @@ def teste_do_envio_ao_relatorio_passando_pelo_trabalhador(bancada, ab1):
 
 
 
+def teste_o_orfao_que_ainda_parecia_vivo_no_arranque_volta_a_fila_depois(trabalhador, lotes, monkeypatch):
+
+    #! o reinicio rapido: o morto pulsou ha 5 s, o arranque o ve vivo e nao toca no lote. sem a segunda passada, "rodando" para sempre
+
+    lotes.pulsar('morto:9')
+
+    preso = lote_rodando(lotes, 'morto:9')
+
+    trabalhador.arrancar()
+
+    assert lotes.pegar(preso).status == RODANDO, 'no arranque o dono ainda parece vivo'
+
+    with trabalhador.banco.conectar() as con:
+        con.execute("UPDATE pulso SET visto_em=? WHERE trabalhador='morto:9'", ((datetime.now(timezone.utc) - timedelta(seconds=600)).isoformat(),))
+
+    trabalhador.proxima_recuperacao = 0.0
+
+    def montar_lote(cfg, lote_id, **_):
+
+        trabalhador.pedir_parada()
+
+        return relatorio_fabricado()
+
+    monkeypatch.setattr(executor_de_lote, 'executar', montar_lote)
+
+    thread = threading.Thread(target=trabalhador.rodar, daemon=True)
+
+    thread.start()
+
+    thread.join(ESPERA)
+
+    trabalhador.pedir_parada()
+
+    assert lotes.pegar(preso).status == PRONTO
+
+
+
+
 def main():
 
     #* roda so este arquivo

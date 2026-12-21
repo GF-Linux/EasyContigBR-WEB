@@ -162,6 +162,8 @@ class Fila:
 
     tabela = ''  #* nome da tabela no SQLite ('lotes' ou 'arvores'); as filas concretas preenchem
 
+    um_por_vez = False  #* True = so um registro em RODANDO na instalacao inteira, por mais trabalhadores que haja
+
 
     def __init__(self, banco):
 
@@ -191,6 +193,9 @@ class Fila:
         #* o UPDATE condicional e o que deixa dois trabalhadores dividirem a fila: quem perde a corrida atualiza 0 linhas
 
         with self.banco.transacao() as con:
+
+            if self.um_por_vez and con.execute(f'SELECT 1 FROM {self.tabela} WHERE status=? LIMIT 1', (RODANDO,)).fetchone():
+                return None
 
             linha = con.execute(f'SELECT id FROM {self.tabela} WHERE status=? ORDER BY criado_em LIMIT 1', (NA_FILA,)).fetchone()
 
