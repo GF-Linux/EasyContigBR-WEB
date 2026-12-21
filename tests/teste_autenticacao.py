@@ -676,6 +676,18 @@ def teste_o_login_do_google_volta_para_a_pagina_pedida(montar, monkeypatch, pedi
 
 
 
+@pytest.mark.parametrize('rota, destino', [('/lotes/abc/apagar', '/entrar'), ('/sair', '/entrar?saiu=1')])
+def teste_botao_apertado_com_a_sessao_vencida_nao_volta_para_uma_rota_que_so_aceita_post(bancada, rota, destino):
+
+    #! com ?proximo=/lotes/abc/apagar, o login terminava num {"detail": "Method Not Allowed"}
+
+    resposta = bancada.cliente().post(rota, headers={'accept': 'text/html'})
+
+    assert resposta.status_code == 303 and resposta.headers['location'] == destino
+
+
+
+
 def main():
 
     #* roda so este arquivo
