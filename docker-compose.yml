@@ -5,9 +5,9 @@
 #   docker compose up -d --build
 #
 # Antes: ponha os bancos BLAST curados em ./bancos (referencias_18S.*,
-# referencias_16S.*) e a EASYCONTIG_SECRET_KEY no .env. O núcleo está neste
-# repositório e entra na imagem com o COPY do Dockerfile — não há passo de
-# preparar nada.
+# referencias_16S.*) e a EASYCONTIG_SECRET_KEY no .env. O núcleo e as telas
+# não estão neste repositório: chegam com o tools/enviar_privado.sh, e sem eles
+# a construção para no COPY do Dockerfile.
 
 services:
   web:
