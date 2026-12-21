@@ -30,16 +30,16 @@ services:
       EASYCONTIG_TRACY_BIN: /usr/local/bin/tracy
       EASYCONTIG_TRIM: "4"
       # ⚠️ Sem estas linhas o contêiner cai nos padrões do código, e dois deles
-      # não são cosméticos:
-      #   RETENCAO_DIAS ausente = 0 = GUARDAR PARA SEMPRE. A política de 30 dias
-      #     do laboratório não valeria, e o volume cresceria em silêncio.
+      # merecem atenção:
+      #   RETENCAO_DIAS ausente = 0 = GUARDAR PARA SEMPRE, que é o que o TERMOS.md
+      #     promete desde 02/11/2026. Prazo só se alguém o escrever no `.env`.
       #   URL_BASE ausente = o endereço de volta do Google sairia do cabeçalho
       #     `Host`, que quem faz a requisição escolhe; ele é também o espelho
       #     da checagem de origem dos POST (defesa de CSRF), daí ser trava de
       #     arranque.
       # As de cota e taxa caem em padrões sãos; estão aqui para o `.env` do
       # servidor valer em vez de ser ignorado sem nada dizer.
-      EASYCONTIG_RETENCAO_DIAS: ${EASYCONTIG_RETENCAO_DIAS:-30}
+      EASYCONTIG_RETENCAO_DIAS: ${EASYCONTIG_RETENCAO_DIAS:-0}
       EASYCONTIG_URL_BASE: ${EASYCONTIG_URL_BASE:-}
       EASYCONTIG_MAX_LOTES_ATIVOS: ${EASYCONTIG_MAX_LOTES_ATIVOS:-10}
       EASYCONTIG_MAX_BYTES_CONTA: ${EASYCONTIG_MAX_BYTES_CONTA:-2147483648}
