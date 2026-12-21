@@ -111,7 +111,12 @@ def instalacao_de(request):
 
 def usuario(request):
 
-    return autenticacao.usuario_da_sessao(request.session)
+    #! a lista de quem pode entrar e conferida a CADA pedido, e nao so no login: o cookie vale 14 dias, e sem isto quem saiu
+    #! da lista seguia entrando ate ele vencer
+
+    u = autenticacao.usuario_da_sessao(request.session)
+
+    return u if u and autenticacao.dominio_ok(u.email, instalacao_de(request).cfg.dominio_permitido) else None
 
 
 
