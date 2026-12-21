@@ -99,11 +99,12 @@ ARNES = f'''
   <div id="acoes" style="display:none">
     <button id="b-erro" type="button"></button>
     <span id="botoes-remover"></span>
+    <button type="button" data-base="G">G</button>
     <button id="b-undo" type="button" disabled></button>
     <button id="b-amp-menos" type="button"></button><b id="b-amp-valor"></b>
     <button id="b-amp-mais" type="button"></button>
   </div>
-  <span id="m-pb"></span><span id="m-mm"></span><span id="q-ed"></span>
+  <span id="m-pb"></span><span id="m-mm"></span><span id="q-ed"></span><span id="q-tr"></span>
   <div id="rascunho" style="display:none"></div>
   <div id="rascunho-antigo" style="display:none">rascunho de <time></time></div>
   <button id="b-fasta" type="button"></button><button id="b-txt" type="button"></button>
@@ -124,6 +125,8 @@ PREPARO = '''
     window.__fetches.push([String(url), (opcoes && opcoes.headers && opcoes.headers.accept) || '']);
     const dados = String(url).includes('/consultar') ? window.__consulta : window.__traco;
     if (dados === 'falha') return Promise.resolve({ ok: false, status: 500, json: () => Promise.reject(new Error('x')) });
+    if (dados === 'sessao') return Promise.resolve({ ok: false, status: 401, headers: new Headers() });
+    if (dados === 'ocupado') return Promise.resolve({ ok: false, status: 503, headers: new Headers({ 'Retry-After': '1' }) });
     if (dados === 'rede') return Promise.reject(new TypeError('rede'));
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(dados))) });
   };
@@ -1135,6 +1138,51 @@ def teste_a_pagina_real_entrega_todos_os_ids_que_o_oficina_pede(tela):
     assert not [id for id in sorted(pedidos) if f'id="{id}"' not in ARNES], 'o arnes deste teste ficou para tras'
 
     assert 'data-traco="/api/lotes/{{ lote.id }}/amostras/{{ amostra.chave|urlencode }}/traco"' in html
+
+
+
+
+def teste_com_a_sessao_vencida_o_traco_e_a_consulta_mandam_entrar_de_novo(abrir):
+
+    #! "nao foi possivel carregar" fazia a pessoa procurar defeito na amostra
+
+    tela = abrir('sessao', consulta='sessao', esperar_a_bancada=False)
+
+    assert 'Sua sessão terminou' in tela.texto('#aln') and 'href="/entrar?proximo=%2Flotes%2FL1' in tela.html('#aln')
+
+    assert tela.botao('#b-consultar') and 'Sua sessão terminou' in tela.texto('#saida-consulta') and not tela.erros
+
+
+
+
+def teste_com_o_servidor_ocupado_a_bancada_tenta_de_novo_sozinha(abrir):
+
+    tela = abrir('ocupado', esperar_a_bancada=False)
+
+    assert 'O servidor está ocupado' in tela.texto('#aln')
+
+    tela.js('t => { window.__traco = t; }', par_simples())
+
+    tela.esperar_a_bancada()
+
+    assert tela.visivel('#acoes') and not tela.erros
+
+
+
+
+def teste_o_botao_troca_a_base_marcada_como_a_tecla(tela):
+
+    #* no celular nao ha teclado: o botao e o unico jeito
+
+    antes = tela.base_na_tela(2 + 1, COL_MM)
+
+    alvo = COL_MM + (1 if tela.base_na_tela(3, COL_MM + 1) != 'G' else 2)
+
+    tela.clicar_base(alvo)
+
+    assert tela.botao('#acoes [data-base="G"]') and tela.base_na_tela(3, alvo) == 'G' and tela.texto('#q-tr') != '0'
+
+    assert tela.base_na_tela(3, COL_MM) == antes, 'so a coluna marcada muda'
 
 
 

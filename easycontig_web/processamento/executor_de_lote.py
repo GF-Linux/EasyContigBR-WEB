@@ -183,14 +183,14 @@ def executar(cfg, lote_id, nome='', n_esperado=0, referencia='', progresso=None)
     traces = modulo_lote.achar_traces(pastas.entrada)
 
     if not traces:
-        raise ValueError('nenhum arquivo .ab1/.abi/.scf no lote — a pasta de entrada esta vazia ou so tem arquivos de outro tipo')
+        raise ValueError('nenhum arquivo .ab1/.abi/.scf na corrida — a pasta de entrada esta vazia ou so tem arquivos de outro tipo')
 
 
     #! se o que esta em disco nao bate com o que o lote declarou, o certo e PARAR: um relatorio de 33 de 40 amostras
     #! nao se distingue de um relatorio de uma corrida com 33, e o usuario nao teria como perceber a falta
 
     if n_esperado and len(traces) != n_esperado:
-        raise ValueError(f'o lote declarou {n_esperado} arquivo(s) e há {len(traces)} em disco; envio incompleto — nada foi processado')
+        raise ValueError(f'a corrida declarou {n_esperado} arquivo(s) e há {len(traces)} em disco; envio incompleto — nada foi processado')
 
 
     pastas.trabalho.mkdir(parents=True, exist_ok=True)

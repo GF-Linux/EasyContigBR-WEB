@@ -668,13 +668,17 @@ def teste_a_pagina_lista_o_catalogo_por_grupo(bancada):
 
 
 
-def teste_a_pagina_mostra_o_estado_do_banco_montado(bancada):
+def teste_a_pagina_mostra_o_estado_do_banco_montado(montar):
+
+    bancada = montar(ADMINS=ADMIN)
 
     fingir_montado(bancada.cfg.pasta_de_bancos, 'apicomplexa_18s', sequencias=4902)
 
-    html = bancada.entrar().get('/bancos').text
+    html = bancada.entrar(ADMIN).get('/bancos').text
 
     assert '4902 seqs' in html and 'action="/bancos/apicomplexa_18s/remover"' in html
+
+    assert '/bancos/apicomplexa_18s/remover' not in bancada.entrar().get('/bancos').text, 'quem nao administra so levaria um 403'
 
     assert 'action="/bancos/apicomplexa_18s/montar"' not in html  #* montado: o botao e remover, nao montar
 

@@ -24,6 +24,9 @@ dist/
 /*.py
 /easycontig_web/templates/
 /easycontig_web/estatico/
+# As mesmas coisas em outra pasta: a cópia antiga do núcleo e o arnês que roda contra a produção.
+/nucleo/
+/testes_producao/
 
 # ⚠️ NUNCA versionar: aqui ficam os .ab1 enviados pelos usuários. São dados de
 # sequenciamento não publicados do laboratório. A barra na frente prende a

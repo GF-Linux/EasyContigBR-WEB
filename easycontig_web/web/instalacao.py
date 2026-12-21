@@ -207,7 +207,7 @@ class Instalacao:
         lote = self.lotes.pegar(lote_id)
 
         if lote is None or lote.dono != usuario.email:
-            raise HTTPException(404, 'lote não encontrado')
+            raise HTTPException(404, 'corrida não encontrada')
 
         return lote
 

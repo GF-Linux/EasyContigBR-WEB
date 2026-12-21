@@ -156,11 +156,33 @@ def e_orfao(dono, vivos):
 
 
 
+def vivos_em(con, momento=None):
+
+    #* quem bateu pulso ha menos de PULSO_VELHO segundos, lido pela conexao dada (dentro da transacao de quem chama)
+
+    momento = momento or datetime.now(timezone.utc)
+
+    vivos = set()
+
+    for linha in con.execute('SELECT trabalhador, visto_em FROM pulso').fetchall():
+
+        visto = momento_de(linha['visto_em'])
+
+        if visto is not None and (momento - visto).total_seconds() <= PULSO_VELHO:
+            vivos.add(linha['trabalhador'])
+
+    return vivos
+
+
+
+
 class Fila:
 
     #* o protocolo comum das duas filas; FilaDeLotes e FilaDeArvores dizem a tabela e montam o registro
 
     tabela = ''  #* nome da tabela no SQLite ('lotes' ou 'arvores'); as filas concretas preenchem
+
+    um_por_vez = False  #* True = so um registro em RODANDO na instalacao inteira, por mais trabalhadores que haja
 
 
     def __init__(self, banco):
@@ -191,6 +213,9 @@ class Fila:
         #* o UPDATE condicional e o que deixa dois trabalhadores dividirem a fila: quem perde a corrida atualiza 0 linhas
 
         with self.banco.transacao() as con:
+
+            if self.um_por_vez and con.execute(f'SELECT 1 FROM {self.tabela} WHERE status=? LIMIT 1', (RODANDO,)).fetchone():
+                return None
 
             linha = con.execute(f'SELECT id FROM {self.tabela} WHERE status=? ORDER BY criado_em LIMIT 1', (NA_FILA,)).fetchone()
 
@@ -246,25 +271,12 @@ class Fila:
 
         #* quem bateu pulso ha menos de PULSO_VELHO segundos; banco que nao responde = ninguem
 
-        momento = momento or datetime.now(timezone.utc)
-
-        vivos = set()
-
         try:
             with self.banco.conectar() as con:
-                linhas = con.execute('SELECT trabalhador, visto_em FROM pulso').fetchall()
+                return vivos_em(con, momento)
 
         except sqlite3.Error:
-            return vivos
-
-        for linha in linhas:
-
-            visto = momento_de(linha['visto_em'])
-
-            if visto is not None and (momento - visto).total_seconds() <= PULSO_VELHO:
-                vivos.add(linha['trabalhador'])
-
-        return vivos
+            return set()
 
 
     def fila_atendida(self, momento=None):
@@ -296,13 +308,15 @@ class Fila:
     def reenfileirar_orfaos(self, eu='', momento=None):
 
         #* devolve a NA_FILA os registros deixados em RODANDO por um trabalhador que morreu (queda, OOM, deploy).
-        #* chamado quando o trabalhador sobe. so volta o registro cujo dono NAO esta pulsando: o `docker compose`
+        #* chamado quando o trabalhador sobe e de tempos em tempos. so volta o registro cujo dono NAO esta pulsando: o `docker compose`
         #* sobe duas replicas, e reenfileirar o que o irmao esta montando agora poe os dois escrevendo na mesma pasta.
-        #* ler e gravar na MESMA transacao de escrita: dois trabalhadores subindo juntos leriam a mesma lista de orfaos
-
-        vivos = self.trabalhadores_vivos(momento) - {eu}
+        #* ler e gravar na MESMA transacao de escrita: dois trabalhadores subindo juntos leriam a mesma lista de orfaos.
+        #! o pulso tambem, e sem engolir erro: lido antes, quem nascesse e pegasse um lote nesse meio tempo pareceria morto;
+        #! e uma leitura que falha valia "ninguem vivo", o que devolveria a fila tudo o que esta sendo montado agora
 
         with self.banco.transacao() as con:
+
+            vivos = vivos_em(con, momento) - {eu}
 
             rodando = con.execute(f'SELECT id, trabalhador FROM {self.tabela} WHERE status=?', (RODANDO,)).fetchall()
 

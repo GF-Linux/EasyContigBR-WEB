@@ -406,6 +406,72 @@ def teste_a_lista_da_lateral_mostra_so_as_corridas_da_conta(bancada, ab1):
 
 
 
+def teste_nome_de_arquivo_repetido_e_recusado_antes_de_gravar(bancada, ab1):
+
+    #! de subpastas diferentes, um gravaria por cima do outro e o lote falharia inteiro mais tarde
+
+    conteudo = ab1['amostra12_F_BTF2.ab1']
+
+    cliente = bancada.entrar()
+
+    resposta = cliente.post('/lotes', files=[('arquivos', (nome, conteudo, 'application/octet-stream')) for nome in ('dia1/am1_F.ab1', 'dia2/am1_F.ab1')], data={'referencia': 'curado'})
+
+    assert resposta.status_code == 400 and 'am1_F.ab1' in resposta.json()['detail']
+
+    assert not bancada.instalacao.lotes.listar(dono=EMAIL), 'recusado: nenhum lote ficou para tras'
+
+
+
+
+def teste_corrida_sem_nome_ganha_o_do_primeiro_arquivo_e_a_data(bancada, ab1):
+
+    lote_id = bancada.enviar_lote(bancada.entrar(), um_par(ab1), nome='')
+
+    assert re.fullmatch(r'amostra12_F_BTF2 · \d\d/\d\d/\d{4}', bancada.lote(lote_id).nome)
+
+
+
+
+def teste_a_amostra_sem_par_diz_o_que_faltou_e_nao_oferece_o_que_nao_funciona(bancada, ab1):
+
+    #! a tela mostrava um visto verde em "nao montou", um FASTA que nao baixava nada e "os arquivos nao estao mais no servidor"
+
+    from relatorio import FatosDaAmostra, FatosDaLeitura, RelatorioDoLote
+
+    fatos = FatosDaAmostra('placa_A09')
+
+    fatos.leituras, fatos.erro = [FatosDaLeitura('placa_A09')], 'só uma leitura'
+
+    cliente = bancada.entrar()
+
+    lote_id = bancada.enviar_lote(cliente, uma_leitura(ab1))
+
+    bancada.concluir(lote_id, relatorio=RelatorioDoLote(amostras=[fatos]))
+
+    html = cliente.get(f'/lotes/{lote_id}/amostras/placa_A09').text
+
+    assert 'Faltou a outra leitura desta amostra' in html and '✕ não montou' in html
+
+    assert 'id="b-fasta"' not in html and '/estatico/oficina.js' not in html and 'Carregando o alinhamento' not in html
+
+
+
+
+def teste_a_amostra_montada_avisa_que_a_correcao_so_sai_no_fasta(bancada, ab1):
+
+    cliente = bancada.entrar()
+
+    lote_id = bancada.enviar_lote(cliente, um_par(ab1))
+
+    bancada.concluir(lote_id)
+
+    html = cliente.get(f'/lotes/{lote_id}/amostras/amostra12').text
+
+    assert 'O que você corrige à mão sai só' in html and 'id="b-fasta"' in html and '/estatico/oficina.js' in html
+
+
+
+
 def main():
 
     #* roda so este arquivo

@@ -100,6 +100,7 @@ def pagina_bancos(request: Request, feito: str = ''):
     return comum.TEMPLATES.TemplateResponse(request, 'bancos.html', {
         **instalacao.casca(u),
         'grupos': grupos,
+        'administrador': instalacao.e_administrador(u),
         'meus': instalacao.estante.meus_bancos(u.email),
         'erro': comum.pegar_recado(request),
         'feito': feito,

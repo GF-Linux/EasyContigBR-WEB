@@ -179,7 +179,7 @@ def recado_do_teto(teto):
     if teto < MEGA:
         return f'o envio passa do teto de {teto // 1024} KB para esta requisição'
 
-    return f'o envio passa do teto de {teto // MEGA} MB por requisição; mande em lotes menores'
+    return f'o envio passa do teto de {teto // MEGA} MB por requisição; mande em corridas menores'
 
 
 
@@ -232,7 +232,10 @@ async def limite_de_leitura(request, call_next):
         if caminho not in POST_SEM_SESSAO and not tem_sessao(request):
 
             if comum.quer_html(request):
-                return RedirectResponse(f'/entrar?proximo={quote(caminho)}', status_code=303)
+
+                #! sem ?proximo: o caminho de um POST (/lotes/x/apagar) aberto por GET, depois do login, daria um 405 cru.
+                #! quem apertou Sair leva o ?saiu=1 assim mesmo: e ele que apaga da aba os rascunhos com sequencias
+                return RedirectResponse('/entrar?saiu=1' if caminho == '/sair' else '/entrar', status_code=303)
 
             return JSONResponse({'detail': 'entre para continuar'}, status_code=401)
 

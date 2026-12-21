@@ -48,7 +48,7 @@ WORKDIR /opt/easycontig
 # ⚠️ `COPY *.py` falhando com "no source files were specified" quer dizer que o
 # núcleo não está nesta máquina — rode o tools/enviar_privado.sh, não procure
 # erro no Dockerfile.
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md restricoes.txt ./
 COPY *.py ./
 COPY easycontig_web/ ./easycontig_web/
 
@@ -65,7 +65,9 @@ RUN python -c "import pathlib, tomllib, sys; \
     faltam = [caminho for caminho in caminhos if not pathlib.Path(caminho).is_file()]; \
     sys.exit('FALHOU: nao estao aqui, e nao sao versionados: ' + ', '.join(faltam) + '. Rode tools/enviar_privado.sh da maquina de desenvolvimento para esta antes de construir a imagem.' if faltam else 0)"
 
-RUN pip install --no-cache-dir .
+# As versões exatas moram no restricoes.txt: sem ele, cada `--build` podia trazer
+# um FastAPI ou um Biopython diferente do que foi testado.
+RUN pip install --no-cache-dir -c restricoes.txt .
 
 # Não roda como root: o processo recebe arquivo de fora e escreve em disco.
 RUN useradd -m -u 10001 easycontig && mkdir -p /dados && chown easycontig /dados

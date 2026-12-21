@@ -3,8 +3,9 @@ executor_de_arvore.py — roda UMA arvore filogenetica sobre um lote ja montado.
 
 Como no executor_de_lote: nada de ciencia aqui. Quem alinha, apara, avalia e
 infere e o filogenia.py do nucleo. Este arquivo junta os consensos que o
-tracy deixou em trabalho/, descobre o marcador de cada um pelo NOME, chama o
-nucleo uma vez por marcador e desenha o resultado.
+tracy deixou em trabalho/, descobre o marcador de cada um (o NOME, senao o
+acerto do BLAST), deixa de fora o que nao e par F/R pelo DNA, chama o nucleo
+uma vez por marcador e desenha o resultado.
 
 O desenho FICA deste lado de proposito: o filogenia.py nao importa matplotlib
 pelo mesmo motivo que o nucleo nao importa Qt — quem instala o nucleo num
@@ -25,12 +26,13 @@ COMO FUNCIONA — de trabalho/ ate arvore/<marcador>/
            |         |
            |         |-- primeira_sequencia(arquivo)              maiuscula, sem '-'; vazio nao vira taxon
            |         |
-           |         '-- marcador_da_amostra(amostra, reserva)    o gene escrito no NOME ganha; reserva_do_lote() e o
-           |                                                      marcador do banco do lote; sem nada: 'desconhecido'
+           |         '-- marcador_da_amostra(amostra, reserva)    o gene escrito no NOME ganha; senao o marcador em que o BLAST
+           |                                                      achou a amostra; senao o banco do lote; sem nada: 'desconhecido'
            |
            |   nenhum consenso? -> ValueError (rode o lote primeiro)
            |
-           |-- filogenia.agrupar_por_marcador(consensos)          um grupo por marcador; < 4 amostras = recusado
+           |-- grupos_do_lote(...): tira os que nao sao par pelo DNA (viram aviso) e chama
+           |   filogenia.agrupar_por_marcador(consensos)          um grupo por marcador; < 4 amostras = recusado
            |-- mrbayes_da_instalacao()                            so se algum grupo e montavel; sem mb -> FerramentaAusente
            |
            '-- para cada grupo:
@@ -118,6 +120,8 @@ import ferramentas
 import filogenia
 
 from easycontig_web import configuracao
+
+from easycontig_web.dados import leitura_de_amostras
 
 from easycontig_web.processamento import executor_de_lote
 
@@ -207,13 +211,27 @@ def primeira_sequencia(arquivo):
 
 
 
+def fatos_do_lote(cfg, lote_id):
+
+    #* {amostra: FatosDaAmostra} do relatorio do lote; vazio se ele nao existe ou nao se le (a arvore segue so com os arquivos)
+
+    relatorio = leitura_de_amostras.carregar(cfg.pastas_do_lote(lote_id).relatorio_json)
+
+    return {fatos.chave: fatos for fatos in relatorio.amostras} if relatorio else {}
+
+
+
+
 def consensos_do_lote(cfg, lote_id, referencia=''):
 
-    #* junta os consensos que o lote ja montou, cada um com seu marcador: os mesmos arquivos que o laboratorio copiava a mao para o MEGA
+    #* junta os consensos que o lote ja montou, cada um com seu marcador: os mesmos arquivos que o laboratorio copiava a mao para o MEGA.
+    #* marcador: o gene do NOME; senao o banco em que o BLAST achou esta amostra (o curado tem dois); senao o banco do lote
 
     trabalho = cfg.pastas_do_lote(lote_id).trabalho
 
     reserva = reserva_do_lote(cfg, referencia)
+
+    achados = {amostra: fatos.marcador for amostra, fatos in fatos_do_lote(cfg, lote_id).items() if fatos.marcador}
 
 
     por_amostra = {}
@@ -237,9 +255,39 @@ def consensos_do_lote(cfg, lote_id, referencia=''):
         sequencia = primeira_sequencia(arquivo)
 
         if sequencia:
-            consensos.append(filogenia.Consenso(amostra, sequencia, marcador_da_amostra(amostra, reserva)))
+            consensos.append(filogenia.Consenso(amostra, sequencia, marcador_da_amostra(amostra, achados.get(amostra) or reserva)))
 
     return consensos
+
+
+
+
+def grupos_do_lote(cfg, lote_id, referencia=''):
+
+    #* (grupos, fora): os grupos por marcador, e {marcador: [amostras]} que ficam FORA porque as duas leituras nao sao par pelo DNA.
+    #! o contig dessas pode juntar dois animais: entraria na arvore como um taxon que nao existe
+
+    nao_pares = {amostra for amostra, fatos in fatos_do_lote(cfg, lote_id).items() if fatos.par_pelo_dna is False}
+
+    dentro, fora = [], {}
+
+    for consenso in consensos_do_lote(cfg, lote_id, referencia):
+
+        if consenso.nome in nao_pares:
+            fora.setdefault(consenso.marcador, []).append(consenso.nome)
+
+        else:
+            dentro.append(consenso)
+
+    return filogenia.agrupar_por_marcador(dentro), fora
+
+
+
+
+def aviso_dos_que_ficaram_fora(amostras):
+
+    return (f'{len(amostras)} amostra(s) de fora: {", ".join(amostras)}. As duas leituras não formam par F/R pelo DNA, '
+            'e o contig pode misturar amostras diferentes')
 
 
 
@@ -359,29 +407,29 @@ def executar(cfg, lote_id, referencia='', geracoes=filogenia.GERACOES, etapa=Non
 
     pastas = cfg.pastas_do_lote(lote_id)
 
-    consensos = consensos_do_lote(cfg, lote_id, referencia)
+    grupos, fora = grupos_do_lote(cfg, lote_id, referencia)
 
-    if not consensos:
-        raise ValueError('nenhum consenso encontrado neste lote; a árvore precisa das amostras já montadas — rode o lote primeiro '
-                         'e confira se trabalho/ tem os .fa do tracy')
+    if not grupos and not fora:
+        raise ValueError('nenhuma amostra montada nesta corrida; a árvore precisa das amostras já montadas')
 
-
-    grupos = filogenia.agrupar_por_marcador(consensos)
 
     mrbayes = mrbayes_da_instalacao() if any(grupo.montavel for grupo in grupos) else None  #* so exige o mb se vai usa-lo; e antes de tocar o disco
 
     pastas.arvore.mkdir(parents=True, exist_ok=True)
 
 
-    resumo = []
+    resumo = [{'marcador': marcador, 'n': 0, 'recusado': aviso_dos_que_ficaram_fora(amostras)}
+              for marcador, amostras in fora.items() if marcador not in {grupo.marcador for grupo in grupos}]
 
     for grupo in grupos:
+
+        avisos = [aviso_dos_que_ficaram_fora(fora[grupo.marcador])] if grupo.marcador in fora else []
 
         if etapa:
             etapa(f'{grupo.marcador} ({len(grupo.membros)} amostras)')
 
         if not grupo.montavel:
-            resumo.append({'marcador': grupo.marcador, 'n': len(grupo.membros), 'recusado': grupo.recusado})
+            resumo.append({'marcador': grupo.marcador, 'n': len(grupo.membros), 'recusado': '. '.join([grupo.recusado, *avisos])})
             continue
 
 
@@ -394,7 +442,11 @@ def executar(cfg, lote_id, referencia='', geracoes=filogenia.GERACOES, etapa=Non
 
         figura = desenhar(resultado, pasta / 'arvore.png')
 
-        resumo.append(resumo_do_marcador(grupo, resultado, figura))
+        linha = resumo_do_marcador(grupo, resultado, figura)
+
+        linha['avisos'] = avisos + linha['avisos']
+
+        resumo.append(linha)
 
     return resumo
 

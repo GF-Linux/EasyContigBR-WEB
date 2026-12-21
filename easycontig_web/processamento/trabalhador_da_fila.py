@@ -19,6 +19,7 @@ COMO FUNCIONA — a vida do processo
          |
     trabalhador.arrancar()                  (uma vez, ao subir)
          |   banco.preparar()
+         |   recuperar():
          |   lotes.reenfileirar_orfaos(eu)      lote RODANDO de um irmao que morreu volta para a fila; o de um irmao vivo, nao
          |   lotes.falhar_envios_abandonados()  RECEBENDO ha mais de meia hora = pasta pela metade: FALHOU com o aviso
          |   arvores.reenfileirar_orfaos(eu)    o mesmo para os pedidos de arvore (a tabela de pulso e a mesma)
@@ -28,6 +29,7 @@ COMO FUNCIONA — a vida do processo
     trabalhador.rodar()                     (o laco, ate SIGTERM/SIGINT; o lote em curso termina antes de sair)
          |
          |--> faxinar()            de hora em hora, a primeira no arranque (quando o operador esta olhando o log)
+         |--> recuperar()          a cada INTERVALO_RECUPERACAO s: o reinicio rapido deixa orfao que ainda parece vivo
          |--> rodar_um()           lote na fila?  reivindicar -> executor_de_lote.executar -> concluir  (ou falhar, com o erro)
          |--> rodar_uma_arvore()   senao, pedido?  reivindicar -> executor_de_arvore.executar -> concluir (ou falhar)
          '--> nada?                dorme OCIOSO s e olha de novo
@@ -103,7 +105,7 @@ from easycontig_web import configuracao
 from easycontig_web.dados import expurgo_por_retencao as expurgo
 from easycontig_web.dados.banco_sqlite import BancoSqlite
 from easycontig_web.processamento import executor_de_arvore, executor_de_lote
-from easycontig_web.processamento.fila import INTERVALO_PULSO
+from easycontig_web.processamento.fila import INTERVALO_PULSO, PULSO_VELHO
 from easycontig_web.processamento.fila_de_arvores import FilaDeArvores
 from easycontig_web.processamento.fila_de_lotes import FilaDeLotes
 
@@ -111,6 +113,8 @@ from easycontig_web.processamento.fila_de_lotes import FilaDeLotes
 REGISTRO = logging.getLogger('easycontig.trabalhador')
 
 INTERVALO_FAXINA = 3600.0  #* segundos entre faxinas. de hora em hora, nao a cada volta: ela varre o disco inteiro e um lote leva dias para vencer
+
+INTERVALO_RECUPERACAO = PULSO_VELHO  #* segundos entre duas buscas por trabalho orfao: antes disso um morto ainda parece vivo
 
 OCIOSO = 0.25  #* segundos de espera quando as duas filas estao vazias
 
@@ -142,6 +146,7 @@ class Trabalhador:
         self.eu = eu or identidade()
         self.parada_pedida = threading.Event()  #* SIGTERM/SIGINT: o laco sai depois do item em curso
         self.parar_pulso = threading.Event()    #* so depois do laco: o pulso segue batendo enquanto o ultimo lote termina
+        self.proxima_recuperacao = 0.0          #* quando procurar orfaos de novo; recuperar() remarca
         self.proxima_faxina = 0.0               #* zero, e nao monotonic(): a primeira faxina roda no arranque
 
 
@@ -173,6 +178,33 @@ class Trabalhador:
 
         self.banco.preparar()
 
+        self.recuperar()
+
+        for item, deu_certo, detalhe in configuracao.diagnostico(self.cfg):
+            REGISTRO.info('%-10s %s  %s', item, 'OK ' if deu_certo else 'FALTA', detalhe)
+
+        if self.cfg.retencao_dias:
+            REGISTRO.info('retenção: lotes são apagados %d dias após o envio', self.cfg.retencao_dias)
+
+        else:
+            REGISTRO.info('retenção DESLIGADA: nenhum lote é apagado automaticamente')
+
+
+        self.lotes.pulsar(self.eu)  #* o primeiro pulso ANTES da thread: entre o recuperar acima e o primeiro tique eu nao existiria para os outros
+
+        threading.Thread(target=self.bater_pulso, daemon=True, name='pulso').start()
+
+        REGISTRO.info('trabalhador pronto — aguardando lotes')
+
+
+    def recuperar(self):
+
+        #* devolve a fila o que ficou preso em RODANDO com um trabalhador morto, e da por perdido o envio interrompido.
+        #! no arranque E de tempos em tempos: num reinicio rapido o pulso do morto ainda parece vivo (PULSO_VELHO), e o lote dele
+        #! ficava "rodando" ate o proximo reinicio. so chamado ENTRE dois trabalhos, entao nada em RODANDO com o meu nome esta em curso
+
+        self.proxima_recuperacao = time.monotonic() + INTERVALO_RECUPERACAO
+
         orfaos = self.lotes.reenfileirar_orfaos(self.eu)  #* com `eu`: isto roda ANTES do primeiro pulso, e sem dizer quem sou eu apareceria para mim mesmo como morto
 
         if orfaos:
@@ -187,23 +219,6 @@ class Trabalhador:
 
         if orfas:
             REGISTRO.warning('%d árvore(s) sem dono vivo voltaram para a fila', orfas)
-
-
-        for item, deu_certo, detalhe in configuracao.diagnostico(self.cfg):
-            REGISTRO.info('%-10s %s  %s', item, 'OK ' if deu_certo else 'FALTA', detalhe)
-
-        if self.cfg.retencao_dias:
-            REGISTRO.info('retenção: lotes são apagados %d dias após o envio', self.cfg.retencao_dias)
-
-        else:
-            REGISTRO.info('retenção DESLIGADA: nenhum lote é apagado automaticamente')
-
-
-        self.lotes.pulsar(self.eu)  #* o primeiro pulso ANTES da thread: entre o reenfileirar acima e o primeiro tique eu nao existiria para os outros
-
-        threading.Thread(target=self.bater_pulso, daemon=True, name='pulso').start()
-
-        REGISTRO.info('trabalhador pronto — aguardando lotes')
 
 
     def rodar_um(self):
@@ -303,6 +318,9 @@ class Trabalhador:
 
             try:
                 self.faxinar()
+
+                if time.monotonic() >= self.proxima_recuperacao:
+                    self.recuperar()
 
                 if not (self.rodar_um() or self.rodar_uma_arvore()):  #* o `or` curto-circuita: havendo lote, nem se pergunta pelas arvores
                     self.parada_pedida.wait(OCIOSO)

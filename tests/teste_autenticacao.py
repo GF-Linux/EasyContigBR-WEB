@@ -643,6 +643,51 @@ def teste_producao_exige_a_porta_declarada(ambiente):
 
 
 
+def teste_quem_sai_da_lista_perde_o_acesso_na_hora(montar):
+
+    #! o cookie vale 14 dias: sem conferir a cada pedido, a pessoa tirada da lista seguia entrando
+
+    bancada = montar(DOMINIO='ufrrj.br, ana@gmail.com')
+
+    cliente = bancada.entrar('ana@gmail.com')
+
+    assert cliente.get('/').status_code == 200
+
+    bancada.cfg.dominio_permitido = 'ufrrj.br'
+
+    assert cliente.get('/').headers['location'] == '/entrar' and cliente.get('/perfil', headers={'accept': 'application/json'}).status_code == 401
+
+
+
+
+@pytest.mark.parametrize('pedido, destino', [('/lotes/abc', '/lotes/abc'), ('//outro.site', '/'), ('', '/')])
+def teste_o_login_do_google_volta_para_a_pagina_pedida(montar, monkeypatch, pedido, destino):
+
+    bancada = montar(AUTH='google', GOOGLE_CLIENT_ID=CLIENT_ID_BOM, GOOGLE_CLIENT_SECRET='GOCSPX-x')
+
+    monkeypatch.setattr(autenticacao, 'provedor_google', lambda: GoogleDeMentira(Usuario('ana@ufrrj.br', nome='Ana', nome_google='Ana')))
+
+    cliente = bancada.cliente()
+
+    cliente.get('/auth/google', params={'proximo': pedido})
+
+    assert cliente.get('/auth/google/volta?code=cod&state=x').headers['location'] == destino
+
+
+
+
+@pytest.mark.parametrize('rota, destino', [('/lotes/abc/apagar', '/entrar'), ('/sair', '/entrar?saiu=1')])
+def teste_botao_apertado_com_a_sessao_vencida_nao_volta_para_uma_rota_que_so_aceita_post(bancada, rota, destino):
+
+    #! com ?proximo=/lotes/abc/apagar, o login terminava num {"detail": "Method Not Allowed"}
+
+    resposta = bancada.cliente().post(rota, headers={'accept': 'text/html'})
+
+    assert resposta.status_code == 303 and resposta.headers['location'] == destino
+
+
+
+
 def main():
 
     #* roda so este arquivo

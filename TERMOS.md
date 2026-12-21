@@ -113,7 +113,7 @@ que registrar a lacuna:
   Não há administrador com poder de apagar dado alheio, nem procedimento para
   quando alguém deixa o laboratório.
 - **O que acontece quando a pessoa sai da UFRRJ?** A conta perde acesso pelo
-  portão de domínio, mas o dado dela continua até o expurgo dos 30 dias.
+  portão de domínio, mas o dado dela continua guardado, sem prazo.
 - **Quem responde por um incidente**, e em quanto tempo os envolvidos são
   avisados.
 - **Quem é o controlador** dos dados para efeito de LGPD — o pesquisador, o

@@ -150,6 +150,8 @@ class FilaDeArvores(fila.Fila):
 
     tabela = 'arvores'
 
+    um_por_vez = True  #! com duas arvores, os dois trabalhadores passariam ate uma hora no MrBayes e nenhuma corrida andaria
+
 
     def registro(self, linha):
 

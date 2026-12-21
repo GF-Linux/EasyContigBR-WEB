@@ -61,6 +61,8 @@ MEGA = 1024 * 1024
 
 CARACTERES_PROIBIDOS = '\t\n\r\\'  #* num destino de redirecionamento
 
+DESTINO_CHAVE = 'destino'  #* na sessao, entre a ida ao Google e a volta
+
 router = APIRouter()
 
 
@@ -190,7 +192,7 @@ def google_ligado():
 
 
 @router.get('/auth/google')
-def entrar_google(request: Request):
+def entrar_google(request: Request, proximo: str = ''):
 
     instalacao = comum.instalacao_de(request)
 
@@ -198,6 +200,8 @@ def entrar_google(request: Request):
         raise HTTPException(404, 'login pelo Google não configurado')
 
     instalacao.limitador.conferir('login', request)
+
+    request.session[DESTINO_CHAVE] = destino_local(proximo)  #* a volta do Google nao traz a pagina que a pessoa queria abrir
 
     ida = autenticacao.provedor_google().url_de_ida(request.session, redirect_uri(request, instalacao.url_base))
 
@@ -235,7 +239,7 @@ def volta_google(request: Request, code: str = '', state: str = '', error: str =
 
     instalacao.perfis.garantir_registro(u.email, u.nome_google)
 
-    return RedirectResponse('/', status_code=303)
+    return RedirectResponse(destino_local(request.session.pop(DESTINO_CHAVE, '')), status_code=303)
 
 
 

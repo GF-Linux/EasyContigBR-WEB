@@ -135,7 +135,7 @@ MAXIMO_DE_BYTES_PADRAO = 300 * 1024 * 1024  #* por lote. 400 arquivos x ~330 KB 
 
 DIAS_DE_RETENCAO_PADRAO = 0              #! 0 = NAO APAGAR. ja esteve em 90 e era defeito: instalacao que nao decidiu nada apagava corrida de todo mundo. apagar nao tem desfazer
 
-DIAS_DE_RETENCAO_SUGERIDO = 30           #* o prazo decidido pelo autor em 06/08/2026; e o que vai no .env.example
+DIAS_DE_RETENCAO_SUGERIDO = 30           #* para quem QUISER um prazo; o .env.exemplo e a producao usam 0
 
 
 

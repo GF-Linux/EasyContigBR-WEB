@@ -15,6 +15,7 @@ O QUE SE PROTEGE
 """
 
 import multiprocessing
+import sqlite3
 
 from datetime import datetime, timedelta, timezone
 
@@ -664,6 +665,89 @@ def teste_resumo_ilegivel_nao_derruba_a_tela(lotes):
         con.execute('UPDATE arvores SET resumo=? WHERE id=?', ('{isto nao e json', pedido))
 
     assert arvores.pegar(pedido).resumo == [] and fila_de_arvores.ler_resumo('[1, 2') == []
+
+
+
+
+def teste_so_uma_arvore_roda_por_vez_e_os_lotes_continuam_em_paralelo(tmp_path):
+
+    #! duas arvores ao mesmo tempo prendem os dois trabalhadores no MrBayes, e nenhuma corrida anda
+
+    from easycontig_web.dados.banco_sqlite import BancoSqlite
+    from easycontig_web.processamento.fila_de_arvores import FilaDeArvores
+    from easycontig_web.processamento.fila_de_lotes import FilaDeLotes
+
+    banco = BancoSqlite(tmp_path / 'fila.sqlite3')
+
+    banco.preparar()
+
+    lotes, arvores = FilaDeLotes(banco), FilaDeArvores(banco)
+
+    for _ in range(2):
+
+        lote_id = lotes.novo_lote(EMAIL, 'corrida', 2)
+
+        lotes.liberar_para_fila(lote_id, 2)
+
+        arvores.novo_pedido(lote_id, EMAIL)
+
+    assert lotes.reivindicar('a:1') and lotes.reivindicar('b:2')
+
+    primeira = arvores.reivindicar('a:1')
+
+    assert primeira and arvores.reivindicar('b:2') is None
+
+    arvores.concluir(primeira.id, [], 'a:1')
+
+    assert arvores.reivindicar('b:2')
+
+
+
+
+def teste_quem_nasce_durante_a_busca_por_orfaos_nao_perde_o_lote(lotes, monkeypatch):
+
+    #! os vivos eram lidos ANTES da transacao: o trabalhador que nascia e pegava um lote nesse intervalo parecia morto, e o lote era montado duas vezes
+
+    lote_id = lotes.novo_lote(EMAIL, 'x', 1)
+
+    lotes.liberar_para_fila(lote_id, 1)
+
+    transacao = lotes.banco.transacao
+
+    def nasce_um_antes():
+
+        monkeypatch.setattr(lotes.banco, 'transacao', transacao)
+
+        lotes.pulsar('recem:1')
+
+        lotes.reivindicar('recem:1')
+
+        return transacao()
+
+    monkeypatch.setattr(lotes.banco, 'transacao', nasce_um_antes)
+
+    assert lotes.reenfileirar_orfaos(eu='outro:2') == 0 and lotes.pegar(lote_id).trabalhador == 'recem:1'
+
+
+
+
+def teste_pulso_ilegivel_nao_devolve_a_fila_o_que_esta_sendo_montado(lotes):
+
+    #! leitura que falha valia "ninguem vivo": todo lote em curso voltava para a fila
+
+    lote_id = lotes.novo_lote(EMAIL, 'x', 1)
+
+    lotes.liberar_para_fila(lote_id, 1)
+
+    lotes.reivindicar('vivo:1')
+
+    with lotes.banco.conectar() as con:
+        con.execute('DROP TABLE pulso')
+
+    with pytest.raises(sqlite3.Error):
+        lotes.reenfileirar_orfaos(eu='outro:2')
+
+    assert lotes.pegar(lote_id).status == RODANDO
 
 
 

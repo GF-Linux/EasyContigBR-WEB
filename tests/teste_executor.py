@@ -99,7 +99,7 @@ def amostra(chave='am01', **campos):
 
 def avulsa(chave):
 
-    #* uma amostra de UMA leitura: montou sozinha, sem a complementar
+    #* uma amostra de UMA leitura, sem a complementar
 
     fatos = amostra(chave)
 
@@ -1049,7 +1049,7 @@ def teste_o_aviso_das_avulsas_aparece_na_rota_com_a_contagem(bancada, ab1):
 
     pagina = re.sub(r'\s+', ' ', cliente.get(f'/lotes/{lote_id}').text)
 
-    assert '2 leituras não formou par' in pagina and '1 amostra parearam normalmente' in pagina
+    assert '2 leituras não formaram par' in pagina and '1 amostra pareou normalmente' in pagina
 
 
 

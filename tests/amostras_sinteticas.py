@@ -38,7 +38,7 @@ RAIZ = Path(__file__).resolve().parent.parent  #* a raiz do repositorio, onde mo
 
 GERADOR = RAIZ / 'tools' / 'gerar_ab1.py'
 
-PASTA = Path(tempfile.gettempdir()) / 'easycontig-ab1-sinteticos'  #* uma pasta por maquina, apagada junto com o resto do temporario
+PASTA = Path(tempfile.gettempdir()) / 'easycontig-ab1-sinteticos-2'  #* o -2 aposenta os arquivos de uma letra so que ficaram em cache; uma pasta por maquina, apagada junto com o resto do temporario
 
 COMPLEMENTO = {'A': 'T', 'T': 'A', 'C': 'G', 'G': 'C'}
 
@@ -82,7 +82,7 @@ def amostras():
 
         if not (adiante.exists() and reverso.exists()):
 
-            amplicon = ''.join(random.Random(semente).choice('ACGT') for _ in range(BASES))
+            amplicon = ''.join(random.Random(semente).choices('ACGT', k=BASES))  #! um Random so: recriado a cada base ele repetia a MESMA letra, e a amostra12 (so T) saia como o reverso-complemento da 28 (so A)
 
             fabricar(adiante, amplicon, semente)
 
