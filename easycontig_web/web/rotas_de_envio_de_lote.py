@@ -46,6 +46,8 @@ POR QUE nao nasce classe
 import errno
 import logging
 import shutil
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -61,6 +63,8 @@ from easycontig_web.web import comum
 REGISTRO = logging.getLogger('easycontig.envio')
 
 MEGA = 1024 * 1024
+
+BRASILIA = timezone(timedelta(hours=-3))  #* o conteiner roda em UTC: sem isto, o envio das 21 h sairia com a data de amanha
 
 PEDACO = MEGA  #* quanto le de cada arquivo por vez
 
@@ -86,6 +90,42 @@ def conferir_referencia(instalacao, email, referencia):
 
     if referencia != CURADO and not instalacao.estante.existe(referencia):
         raise HTTPException(400, 'essa referência ainda não foi montada nesta instalação')
+
+
+
+
+def nome_no_disco(arquivo):
+
+    #* so o nome-base: escolhendo uma pasta, o navegador manda 'pasta/sub/arquivo.ab1'
+
+    return Path(arquivo.filename or 'sem_nome').name
+
+
+
+
+def conferir_nomes(arquivos):
+
+    #! dois arquivos de mesmo nome (de subpastas diferentes) gravariam um por cima do outro, e o lote inteiro falharia depois,
+    #! no trabalhador, com "declarou 2 e ha 1 em disco". aqui a pessoa ainda pode corrigir
+
+    vezes = Counter(nome_no_disco(arquivo) for arquivo in arquivos)
+
+    repetidos = sorted(nome for nome, n in vezes.items() if n > 1)
+
+    if repetidos:
+
+        exemplos = ', '.join(repetidos[:3]) + (', …' if len(repetidos) > 3 else '')
+
+        raise HTTPException(400, f'{len(repetidos)} nome(s) de arquivo repetido(s): {exemplos}. Costuma ser a mesma leitura em duas subpastas; deixe só uma de cada')
+
+
+
+
+def nome_automatico(arquivos):
+
+    #* 'amostra12_F · 21/12/2026' para quem nao deu nome: todas se chamavam "lote" e ficavam iguais na lateral
+
+    return f'{Path(nome_no_disco(arquivos[0])).stem} · {datetime.now(BRASILIA):%d/%m/%Y}'
 
 
 
@@ -131,7 +171,7 @@ async def gravar(arquivos, pasta_de_entrada, maximo_de_bytes):
 
     for arquivo in arquivos:
 
-        destino = pasta_de_entrada / Path(arquivo.filename or 'sem_nome').name
+        destino = pasta_de_entrada / nome_no_disco(arquivo)
 
         with destino.open('wb') as saida:
 
@@ -140,7 +180,7 @@ async def gravar(arquivos, pasta_de_entrada, maximo_de_bytes):
                 total += len(pedaco)
 
                 if total > maximo_de_bytes:
-                    raise HTTPException(413, f'lote acima de {maximo_de_bytes // MEGA} MB')
+                    raise HTTPException(413, f'corrida acima de {maximo_de_bytes // MEGA} MB')
 
                 saida.write(pedaco)
 
@@ -172,7 +212,9 @@ async def criar_lote(request: Request, arquivos: list[UploadFile] = File(...), n
     if len(aceitos) > cfg.maximo_de_arquivos:
         raise HTTPException(413, f'{len(aceitos)} arquivos; o teto é {cfg.maximo_de_arquivos}')
 
-    lote_id = abrir_lote(instalacao, u.email, nome.strip() or 'lote', len(aceitos), referencia, tamanho_declarado(request))
+    conferir_nomes(aceitos)
+
+    lote_id = abrir_lote(instalacao, u.email, nome.strip() or nome_automatico(aceitos), len(aceitos), referencia, tamanho_declarado(request))
 
     pastas = cfg.pastas_do_lote(lote_id)
 
