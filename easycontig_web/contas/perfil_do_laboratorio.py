@@ -87,7 +87,7 @@ O QUE MUDOU DO perfil_do_laboratorio.py ORIGINAL (456 linhas)
 
  7. chave_de(sqlite_path, email) NAO veio: nenhum chamador na web (so a suite).
     pegar(email).chave responde a mesma pergunta depois de garantir_registro.
-    Ver NAO-PORTADO.md.
+    Ver NAO-PORTADO.md (documento interno).
 
  8. Fora isso, nada foi cortado: as regras de limpeza (so http/https, esquema
     decidido ANTES de completar com https://, corte em 300 ANTES do urlparse,
