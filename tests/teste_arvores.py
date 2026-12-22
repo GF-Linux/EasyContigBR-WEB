@@ -67,7 +67,7 @@ import orientacao
 from filogenia import Consenso, GrupoDeMarcador, MarcadoresMisturados, MrBayes, ResultadoDaArvore
 from conftest import EMAIL, RAIZ, exigir_ferramenta
 from easycontig_web import configuracao
-from easycontig_web.processamento import executor_de_arvore
+from easycontig_web.processamento import executor_de_arvore, fila_de_arvores
 from easycontig_web.processamento.executor_de_arvore import DESCONHECIDO, caminho_de_saida, consensos_do_lote, marcador_da_amostra, primeira_sequencia, reserva_do_lote
 from easycontig_web.processamento.fila import FALHOU, NA_FILA, PRONTO, RODANDO
 from easycontig_web.processamento.trabalhador_da_fila import Trabalhador
@@ -823,6 +823,20 @@ def teste_desenhar_grava_a_figura_e_uma_falha_nao_derruba(tmp_path, caplog):
         assert executor_de_arvore.desenhar(resultado, tmp_path / 'pasta_que_nao_existe' / 'ruim.png') is None, 'falha de desenho: avisa e devolve None'
 
     assert 'figura de 16S nao desenhada' in caplog.text and 'pasta_que_nao_existe' in caplog.text, 'o log diz a causa'
+
+
+
+
+def teste_pedir_arvore_alem_do_limite_da_conta_responde_409(bancada):
+
+    cliente = bancada.entrar(tolerante=True)
+
+    for indice in range(fila_de_arvores.MAXIMO_POR_CONTA):
+        bancada.instalacao.arvores.novo_pedido(f'L{indice}', EMAIL)
+
+    resposta = cliente.post(f'/lotes/{lote_pronto(bancada)}/arvore', headers={'accept': 'application/json'})
+
+    assert resposta.status_code == 409 and 'espere uma terminar' in resposta.json()['detail']
 
 
 

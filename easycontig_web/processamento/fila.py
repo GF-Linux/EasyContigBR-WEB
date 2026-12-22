@@ -211,6 +211,7 @@ class Fila:
 
         #* marca o proximo registro em NA_FILA como RODANDO e devolve como ficou — ou None se a fila esta vazia.
         #* as contas se revezam: vai a que esta ha mais tempo sem ser atendida (nunca atendida = primeiro), e dentro dela o mais antigo
+        #* shortcut: a vez sai das linhas que ainda existem; quem apaga cada corrida que termina volta para a frente. se virar abuso, guardar a vez por conta
         #* o UPDATE condicional e o que deixa dois trabalhadores dividirem a fila: quem perde a corrida atualiza 0 linhas
 
         with self.banco.transacao() as con:
