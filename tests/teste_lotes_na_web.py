@@ -162,6 +162,12 @@ def teste_nome_da_corrida_e_cortado(bancada, ab1):
 
     assert bancada.lote(lote_id).nome == 'n' * 120
 
+    lote_id = bancada.enviar_lote(bancada.entrar(), [('n' * 200 + '.ab1', ab1['amostra12_F_BTF2.ab1'])], nome='')
+
+    nome = bancada.lote(lote_id).nome
+
+    assert len(nome) == 120 and nome[-14:-10] == 'n · ', 'o nome automatico longo nao perde a data'
+
 
 
 
