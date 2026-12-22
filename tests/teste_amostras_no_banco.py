@@ -134,7 +134,7 @@ def teste_carga_inicial_grava_os_lotes_de_antes(bancada):
 
     cliente = bancada.entrar()
 
-    lote_id = bancada.enviar_lote(cliente, [('amostra12_F_BTF2.ab1', b'x'), ('amostra12_R_BTR2.ab1', b'y')])
+    lote_id = bancada.enviar_lote(cliente, [('amostra12_F_BTF2.ab1', b'ABIFx'), ('amostra12_R_BTR2.ab1', b'ABIFy')])
 
     bancada.concluir(lote_id)
 
