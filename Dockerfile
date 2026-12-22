@@ -11,11 +11,13 @@ FROM python:3.12-slim
 # `tracy --version` no fim transforma download errado em erro de BUILD, em vez
 # de um contêiner que sobe e só falha na hora de montar um par.
 ARG TRACY_VERSION=v0.8.9
+ARG TRACY_SHA256=293d32f755f177b857684350f17c1580aa3681fb5842cca3091b5d86cabc6e97
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ncbi-blast+ curl ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fL -o /usr/local/bin/tracy \
         "https://github.com/gear-genomics/tracy/releases/download/${TRACY_VERSION}/tracy-${TRACY_VERSION}-linux-amd64" \
+    && echo "${TRACY_SHA256}  /usr/local/bin/tracy" | sha256sum -c - \
     && chmod +x /usr/local/bin/tracy \
     && tracy --version
 
@@ -26,11 +28,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # `--with-readline=no`: readline serve ao prompt interativo, e aqui o MrBayes
 # nunca é digitado — o NEXUS traz o bloco `MRBAYES` com `autoclose=yes`.
 ARG MRBAYES_VERSION=v3.2.7a
+ARG MRBAYES_COMMIT=0176ac2d0bfed53a5bc0aaf3f5a3def71f23575f
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential git \
     && git clone --depth 1 --branch "${MRBAYES_VERSION}" \
         https://github.com/NBISweden/MrBayes.git /tmp/mrbayes \
     && cd /tmp/mrbayes \
+    && test "$(git rev-parse HEAD)" = "${MRBAYES_COMMIT}" \
     && ./configure --with-readline=no \
     && make -j"$(nproc)" \
     && install -m755 src/mb /usr/local/bin/mb \
