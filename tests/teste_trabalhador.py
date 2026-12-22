@@ -463,6 +463,32 @@ def teste_o_erro_do_executor_vira_falhou_com_tipo_e_mensagem(trabalhador, lotes,
 
 
 
+@pytest.mark.parametrize('feito, estado', [(1, FALHOU), (2, PRONTO)])
+def teste_corrida_que_passa_do_tempo_maximo_e_interrompida(trabalhador, lotes, monkeypatch, feito, estado):
+
+    #* 2 de 2: tudo montado, e o relatorio nao se joga fora por ter demorado
+
+    lote_id = lote_na_fila(lotes)
+
+    monkeypatch.setattr(trabalhador_da_fila, 'TEMPO_MAXIMO_DO_LOTE', 0.0)
+
+    def executar(*_, progresso=None, **__):
+
+        progresso(feito, 2, 'amostra28')
+
+        return relatorio_fabricado()
+
+    monkeypatch.setattr(executor_de_lote, 'executar', executar)
+
+    assert trabalhador.rodar_um() is True
+
+    lote = lotes.pegar(lote_id)
+
+    assert lote.status == estado and ('1 de 2 amostras' in lote.erro) == (estado == FALHOU)
+
+
+
+
 @pytest.mark.parametrize('desfecho', ['pronto', 'falhou'])
 def teste_desapossado_nao_carimba_pronto_nem_falhou(trabalhador, lotes, monkeypatch, caplog, desfecho):
 
