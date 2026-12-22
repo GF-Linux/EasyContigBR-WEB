@@ -14,7 +14,8 @@ rotas_de_bancos.py — os bancos de referencia: o catalogo (NCBI) e os bancos pr
 COMO FUNCIONA
 
     Montar do catalogo e sincrono de proposito: sao segundos para os pequenos e
-    quem aperta esta olhando; os grandes avisam o tamanho antes. O banco do
+    quem aperta esta olhando; os grandes avisam o tamanho antes, e so um e
+    montado por vez no servidor (instalacao.montando_catalogo). O banco do
     usuario roda o makeblastdb numa vaga pesada (instalacao.vaga_pesada) e em
     thread, para nao segurar o laco do servidor.
 
@@ -137,17 +138,19 @@ def montar_banco(request: Request, banco_id: str):
 
     u = comum.exigir(request)
 
-    instalacao.limitador.conferir('banco', request, u.email)
-
     if banco_id not in POR_ID:
         raise HTTPException(404, 'banco desconhecido')
 
     if instalacao.estante.existe(banco_id) and not instalacao.e_administrador(u):
         raise HTTPException(403, SO_ADMINISTRADOR_REMONTA)
 
+    if not instalacao.montando_catalogo.acquire(blocking=False):
+        raise HTTPException(409, 'outro banco do catálogo está sendo montado agora; espere ele terminar e tente de novo')
+
     try:
-        with instalacao.vaga_pesada(u.email):
-            instalacao.estante.montar(banco_id, instalacao.ncbi)
+        instalacao.limitador.conferir('banco', request, u.email)  #* depois da tranca: esperar a vez nao gasta o teto
+
+        instalacao.estante.montar(banco_id, instalacao.ncbi)
 
     except HTTPException:
         raise
@@ -157,6 +160,9 @@ def montar_banco(request: Request, banco_id: str):
 
     except Exception as erro:
         return falha_na_tela(request, erro, f'não foi possível montar o banco {banco_id}; tente de novo. O motivo completo está no log.')
+
+    finally:
+        instalacao.montando_catalogo.release()
 
     return RedirectResponse(f'/bancos?feito={quote(banco_id)}', status_code=303)
 

@@ -1005,22 +1005,24 @@ def teste_uma_conta_monta_um_banco_proprio_por_vez(bancada, monkeypatch):
 
 
 
-def teste_montar_do_catalogo_ocupa_uma_vaga(montar, monkeypatch):
+def teste_o_catalogo_monta_um_por_vez_sem_ocupar_as_vagas(montar, monkeypatch):
 
-    bancada = montar(MAX_PESADAS='1')
+    bancada = montar(LIM_BANCO='2')
 
     vistas = []
 
-    monkeypatch.setattr(bancada.instalacao.estante, 'montar', lambda banco_id, ncbi: vistas.append(bancada.instalacao.vagas_por_conta[EMAIL]))
+    monkeypatch.setattr(bancada.instalacao.estante, 'montar', lambda banco_id, ncbi: vistas.append(dict(bancada.instalacao.vagas_por_conta)))
 
     cliente = bancada.entrar()
 
     rota = f'/bancos/{CATALOGO[0].id}/montar'
 
-    with bancada.instalacao.vaga_pesada(OUTRO_EMAIL):
-        assert cliente.post(rota).status_code == 503
+    with bancada.instalacao.montando_catalogo:
+        assert [cliente.post(rota).status_code for _ in range(4)] == [409] * 4, 'esperar a vez nao gasta o teto'
 
-    assert cliente.post(rota).status_code == 303 and vistas == [1]
+    assert [cliente.post(rota).status_code for _ in range(3)] == [303, 303, 429]
+
+    assert vistas == [{}, {}] and not bancada.instalacao.montando_catalogo.locked()
 
 
 
