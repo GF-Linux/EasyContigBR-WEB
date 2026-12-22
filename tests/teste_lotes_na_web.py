@@ -17,9 +17,12 @@ Os .ab1 sao fabricados (amostras_sinteticas.py): aqui se exercita o caminho do a
 
 import re
 
+from types import SimpleNamespace
+
 import pytest
 
 from conftest import EMAIL, OUTRO_EMAIL
+from easycontig_web.processamento.cromatograma import leituras_em_disco
 from easycontig_web.processamento.fila_de_lotes import NA_FILA, PRONTO
 from easycontig_web.web.rotas_de_envio_de_lote import MAXIMO_POR_ARQUIVO
 
@@ -359,7 +362,28 @@ def teste_a_pagina_do_lote_na_fila_abre_e_diz_a_situacao(bancada, ab1):
 
     api = cliente.get(f'/api/lotes/{lote_id}').json()
 
-    assert api['status'] == NA_FILA and api['n_arquivos'] == 2
+    assert api['status'] == NA_FILA and api['n_arquivos'] == 2 and 'trabalhador' not in api
+
+
+
+
+def teste_a_leitura_e_achada_pelo_nome_do_arquivo_e_pelo_caminho_antigo(tmp_path):
+
+    entrada, outra = tmp_path / 'entrada', tmp_path / 'outra'
+
+    for pasta in (entrada, outra):
+        pasta.mkdir()
+
+        for nome in ('x.ab1', 'x.scf'):
+            (pasta / nome).touch()
+
+    def achar(arquivo):
+
+        return leituras_em_disco(SimpleNamespace(entrada=entrada), SimpleNamespace(leituras=[SimpleNamespace(nome='x', arquivo=arquivo)]))
+
+    assert achar('x.ab1') == [entrada / 'x.ab1'], 'o nome inteiro separa x.ab1 de x.scf'
+
+    assert achar(str(outra / 'x.ab1')) == [outra / 'x.ab1'] and achar('/sumiu/x.scf') == [entrada / 'x.scf']
 
 
 

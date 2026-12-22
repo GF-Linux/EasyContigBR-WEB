@@ -124,8 +124,8 @@ SUFIXO_DO_CONSENSO = '.cons.fa'  #* o FASTA do mesmo assemble (o arquivo_do_cons
 def leituras_em_disco(pastas, fatos):
 
     #* os traces das leituras da amostra que ainda estao no servidor, na ordem do relatorio.
-    #! o relatorio guarda o caminho absoluto de quando o lote rodou; se o volume mudou de lugar,
-    #! o trace de mesmo nome dentro de entrada/ do proprio lote ainda vale
+    #! o relatorio guarda o nome do arquivo; os antigos guardam o caminho absoluto de quando o lote rodou, e `/` com
+    #! um caminho absoluto devolve o proprio. se o volume mudou de lugar, vale o trace de mesmo nome em entrada/
 
     em_entrada = {trace.stem: trace for trace in modulo_lote.achar_traces(pastas.entrada)}
 
@@ -133,9 +133,9 @@ def leituras_em_disco(pastas, fatos):
 
     for leitura in fatos.leituras:
 
-        gravado = Path(leitura.arquivo) if leitura.arquivo else None
+        gravado = Path(pastas.entrada) / leitura.arquivo
 
-        if gravado is not None and gravado.is_absolute() and gravado.is_file():
+        if leitura.arquivo and gravado.is_file():
             caminhos.append(gravado)
 
         elif leitura.nome in em_entrada:
