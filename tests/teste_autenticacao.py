@@ -562,6 +562,21 @@ def teste_a_volta_do_google_abre_a_sessao_e_registra_o_nome(montar, monkeypatch)
 
 
 
+def teste_a_volta_do_google_entra_no_teto_de_login(montar, monkeypatch):
+
+    google = GoogleDeMentira(Usuario('gustavo@ufrrj.br'))
+
+    monkeypatch.setattr(autenticacao, 'provedor_google', lambda: google)
+
+    cliente = montar(AUTH='google', GOOGLE_CLIENT_ID=CLIENT_ID_BOM, GOOGLE_CLIENT_SECRET='GOCSPX-x', LIM_LOGIN='2').cliente()
+
+    assert [cliente.get('/auth/google/volta?code=cod&state=x').status_code for _ in range(3)] == [303, 303, 429]
+
+    assert len(google.chamadas) == 2, 'recusado aqui, sem falar com o Google'
+
+
+
+
 def teste_a_volta_do_google_fora_do_dominio_nao_entra(montar, monkeypatch):
 
     bancada = montar(AUTH='google', GOOGLE_CLIENT_ID=CLIENT_ID_BOM, GOOGLE_CLIENT_SECRET='GOCSPX-x', DOMINIO='ufrrj.br')

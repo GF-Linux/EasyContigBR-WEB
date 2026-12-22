@@ -695,6 +695,24 @@ def teste_sem_proxy_declarado_o_cabecalho_vale_nada():
 
 
 
+@pytest.mark.parametrize('endereco, conta_como', [('203.0.113.9', '203.0.113.9'), ('::ffff:203.0.113.9', '203.0.113.9'), ('2001:db8:1:2:aaaa::1', '2001:db8:1:2::/64'),
+                                                  ('2001:db8:1:2:bbbb::9', '2001:db8:1:2::/64'), ('2001:db8:1:3::1', '2001:db8:1:3::/64'), ('fe80::1%eth0', 'fe80::/64'), ('?', '?')])
+def teste_ipv6_conta_pela_rede_de_quem_pede(endereco, conta_como):
+
+    assert Limitador(proxies=set()).identidade(RequisicaoDeMentira(endereco)) == 'ip:' + conta_como
+
+
+
+
+def teste_cancelar_pedido_entra_no_teto_de_pedidos(montar):
+
+    cliente = montar(LIM_PEDIDO='2').entrar()
+
+    assert [cliente.post('/pedidos/nao-existe/cancelar').status_code for _ in range(3)] == [404, 404, 429]
+
+
+
+
 def teste_cliente_sem_endereco_nao_derruba():
 
     pedido = RequisicaoDeMentira('x')

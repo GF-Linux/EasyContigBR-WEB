@@ -158,6 +158,8 @@ def cancelar_pedido(request: Request, pedido_id: str):
 
     u = comum.exigir(request)
 
+    instalacao.limitador.conferir('pedido', request, u.email)
+
     if not instalacao.pedidos.cancelar(pedido_id, u.email):
         raise HTTPException(404, 'pedido não encontrado')
 
