@@ -197,7 +197,8 @@ CREATE TABLE IF NOT EXISTS lotes (
     bytes_previstos INTEGER NOT NULL DEFAULT 0,   -- reserva de cota enquanto os arquivos sobem (migracao 4)
     criado_em       TEXT NOT NULL,
     iniciado_em     TEXT,
-    terminado_em    TEXT
+    terminado_em    TEXT,
+    tentativas      INTEGER NOT NULL DEFAULT 0    -- quantas vezes um trabalhador o pegou (migracao 8)
 );
 CREATE INDEX IF NOT EXISTS ix_lotes_status ON lotes(status, criado_em);
 CREATE INDEX IF NOT EXISTS ix_lotes_dono   ON lotes(dono, criado_em);
@@ -251,7 +252,8 @@ CREATE TABLE IF NOT EXISTS arvores (
     trabalhador  TEXT NOT NULL DEFAULT '',
     criado_em    TEXT NOT NULL,
     iniciado_em  TEXT,
-    terminado_em TEXT
+    terminado_em TEXT,
+    tentativas   INTEGER NOT NULL DEFAULT 0      -- idem lotes (migracao 8)
 );
 CREATE INDEX IF NOT EXISTS ix_arvores_lote   ON arvores(lote_id, criado_em);
 CREATE INDEX IF NOT EXISTS ix_arvores_status ON arvores(status, criado_em);
@@ -438,6 +440,17 @@ def migracao_7_amostras_do_lote(con):
 
 
 
+def migracao_8_tentativas_na_fila(con):
+
+    #* quantas vezes cada lote e cada arvore ja foram pegos
+
+    for tabela in ('lotes', 'arvores'):
+        if 'tentativas' not in colunas(con, tabela):
+            con.execute(f'ALTER TABLE {tabela} ADD COLUMN tentativas INTEGER NOT NULL DEFAULT 0')
+
+
+
+
 MIGRACOES = (  #* (versao a que o banco chega, descricao para o log, funcao); em ordem, e a ordem e a numeracao
     (1, 'referencia gravada no lote', migracao_1_referencia_no_lote),
     (2, 'enderecos de rede no perfil', migracao_2_links_do_perfil),
@@ -446,6 +459,7 @@ MIGRACOES = (  #* (versao a que o banco chega, descricao para o log, funcao); em
     (5, 'pedidos de amostra entre laboratorios', migracao_5_pedidos_de_amostra),
     (6, 'fila das arvores filogeneticas do lote', migracao_6_arvores_do_lote),
     (7, 'amostras e resultados de cada lote pronto', migracao_7_amostras_do_lote),
+    (8, 'tentativas de cada lote e de cada arvore', migracao_8_tentativas_na_fila),
 )
 
 VERSAO_ALVO = MIGRACOES[-1][0]  #* a versao que um banco preparado tem; o ESQUEMA acima e o retrato do banco nesta versao

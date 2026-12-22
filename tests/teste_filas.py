@@ -221,6 +221,36 @@ def teste_orfaos_de_rodando_voltam_para_a_fila(lotes):
 
 
 
+@pytest.mark.parametrize('tabela', ['lotes', 'arvores'])
+def teste_orfao_que_ja_usou_todas_as_tentativas_falha_em_vez_de_voltar(tmp_path, tabela):
+
+    #* interrompido MAXIMO_DE_TENTATIVAS vezes: para de voltar e diz isso na tela
+
+    banco = banco_novo(tmp_path)
+
+    if tabela == 'lotes':
+        minha = FilaDeLotes(banco)
+        registro_id = lote_na_fila(minha)
+
+    else:
+        minha = FilaDeArvores(banco)
+        registro_id = minha.novo_pedido('L1', EMAIL)
+
+    for vez in range(1, fila.MAXIMO_DE_TENTATIVAS + 1):
+
+        assert minha.reivindicar(f'deck:{vez}').tentativas == vez
+
+        assert minha.reenfileirar_orfaos(eu='deck:novo') == (1 if vez < fila.MAXIMO_DE_TENTATIVAS else 0)
+
+    parado = minha.pegar(registro_id)
+
+    assert parado.status == FALHOU and parado.erro == fila.AVISO_DE_TENTATIVAS and parado.terminado_em
+
+    assert minha.reivindicar('deck:novo') is None
+
+
+
+
 def teste_nao_reenfileira_lote_de_trabalhador_vivo(lotes):
 
     #* o compose sobe duas replicas: subir a segunda nao pode devolver a fila o lote que a primeira esta montando AGORA

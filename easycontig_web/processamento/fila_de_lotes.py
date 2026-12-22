@@ -142,7 +142,7 @@ class Lote:
     #* uma linha da tabela lotes, com nome em cada campo. nao fala com o banco: quem grava e a FilaDeLotes
 
     def __init__(self, id, dono, nome, status, n_arquivos, feito, total, etapa, erro,
-                 referencia, trabalhador, bytes_previstos, criado_em, iniciado_em, terminado_em):
+                 referencia, trabalhador, bytes_previstos, criado_em, iniciado_em, terminado_em, tentativas=0):
 
         self.id = id  #* protocolo (secrets.token_urlsafe(9), 12 caracteres); e o nome da pasta do lote
 
@@ -173,6 +173,8 @@ class Lote:
         self.iniciado_em = iniciado_em  #* ISO UTC ou None
 
         self.terminado_em = terminado_em  #* ISO UTC ou None
+
+        self.tentativas = tentativas  #* quantas vezes um trabalhador o pegou
 
 
     @property

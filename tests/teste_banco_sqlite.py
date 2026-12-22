@@ -132,6 +132,7 @@ def teste_banco_antigo_ganha_as_colunas_sem_perder_a_corrida(tmp_path):
     with banco.conectar() as con:
         nomes = colunas(con, 'lotes')
         assert {'referencia', 'trabalhador', 'bytes_previstos'} <= set(nomes)
+        assert 'tentativas' in nomes and 'tentativas' in colunas(con, 'arvores')
         assert con.execute("SELECT referencia FROM lotes WHERE id='velho'").fetchone()[0] == '', 'coluna nova nasce vazia, nao NULL'
 
     velho = FilaDeLotes(banco).pegar('velho')

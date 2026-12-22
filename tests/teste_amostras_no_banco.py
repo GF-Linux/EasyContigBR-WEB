@@ -108,7 +108,7 @@ def teste_banco_na_versao_6_ganha_a_tabela_sem_perder_lote(tmp_path):
         con.execute('DROP TABLE amostras')
         con.execute('PRAGMA user_version = 6')
 
-    assert banco.preparar() == 1 and banco.versao == VERSAO_ALVO == 7
+    assert banco.preparar() == VERSAO_ALVO - 6 and banco.versao == VERSAO_ALVO
 
     assert amostras(banco, lote_id) == [] and lotes.pegar(lote_id) is not None
 
