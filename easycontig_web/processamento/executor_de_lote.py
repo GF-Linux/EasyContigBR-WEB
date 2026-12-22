@@ -226,6 +226,15 @@ def documento_html(relatorio):
 
 
 
+def como_texto(valor):
+
+    #* nome vindo de arquivo que comece como formula ganha um apostrofo: a planilha mostra o texto em vez de calcular
+
+    return f"'{valor}" if valor[:1] in ('=', '+', '-', '@', '\t', '\r') else valor
+
+
+
+
 def para_csv(relatorio):
 
     #* uma linha por amostra, o formato que o laboratorio ja recebia na mao.
@@ -240,21 +249,21 @@ def para_csv(relatorio):
 
     for fatos in relatorio.amostras:
 
-        escritor.writerow([fatos.chave,
+        escritor.writerow([como_texto(fatos.chave),
                            len(fatos.leituras),
                            fatos.consenso_pb,
                            f'{fatos.cobertura_media:.2f}' if fatos.cobertura_media else '',
                            f'{fatos.pct_cobertura_1:.1f}' if fatos.consenso_pb else '',
-                           fatos.organismo or '',
-                           fatos.acesso or '',
+                           como_texto(fatos.organismo or ''),
+                           como_texto(fatos.acesso or ''),
                            f'{fatos.identidade:.1f}' if fatos.identidade is not None else '',
                            f'{fatos.cobertura_da_consulta:.1f}' if fatos.cobertura_da_consulta is not None else '',
                            fatos.valor_e or '',
-                           fatos.marcador or '',
+                           como_texto(fatos.marcador or ''),
                            fatos.situacao,
                            'sim' if fatos.contig_invertido else 'nao',
-                           fatos.erro or '',
-                           ' | '.join(ressalva.texto for ressalva in fatos.ressalvas)])
+                           como_texto(fatos.erro or ''),
+                           como_texto(' | '.join(ressalva.texto for ressalva in fatos.ressalvas))])
 
     return saida.getvalue()
 
