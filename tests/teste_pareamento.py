@@ -247,9 +247,21 @@ def teste_chave_nao_se_repete_quando_a_placa_e_desfeita(tmp_path):
     for copia in copias:
         copia.write_bytes(traces[0].read_bytes())
 
-    chaves = [grupo.chave for grupo in lote.grupos_do_envio(traces + copias)]
+    finais = lote.grupos_do_envio(traces + copias)
 
-    assert len(chaves) == len(set(chaves)) == 4
+    assert len(finais) == len({grupo.chave for grupo in finais}) == 4
+
+    assert sorted(trace for grupo in finais for trace in grupo.todas) == sorted(traces + copias)  #* nenhum arquivo se perde ao juntar
+
+
+
+
+@pytest.mark.parametrize('quantas', [2, 4])
+def teste_ab1_e_scf_da_mesma_leitura_contam_uma_vez(quantas):
+
+    nomes = placa(range(1, quantas + 1))
+
+    assert [len(caminhos) for caminhos in grupos(nomes + [nome.replace('.ab1', '.scf') for nome in nomes]).values()] == [4] * (quantas // 2)
 
 
 
