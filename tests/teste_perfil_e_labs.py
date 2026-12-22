@@ -14,6 +14,7 @@ O QUE SE PROTEGE
   5. a rota da foto nao e leitor da pasta: exige sessao, nao atravessa pasta e so entrega o que e foto de algum perfil.
 """
 
+import io
 import json
 import re
 
@@ -22,6 +23,8 @@ from urllib.parse import urlparse
 
 import pytest
 
+from PIL import Image
+
 from conftest import EMAIL, OUTRO_EMAIL
 from easycontig_web.contas import perfil_do_laboratorio as perfil
 from easycontig_web.contas.perfil_do_laboratorio import MAX_ITENS, MAX_LINKS, TAMANHO_DA_URL, TAMANHO_DO_TEXTO, Perfil, Perfis, limpar_itens, limpar_links, links_gravados
@@ -29,7 +32,18 @@ from easycontig_web.dados.banco_sqlite import BancoSqlite
 from easycontig_web.web.comum import TEMPLATES
 
 
-PNG = b'\x89PNG\r\n\x1a\n' + b'\0' * 200
+def imagem(formato='PNG', tamanho=(40, 20), **extras):
+
+    saida = io.BytesIO()
+
+    Image.new('RGB', tamanho, 'red').save(saida, formato, **extras)
+
+    return saida.getvalue()
+
+
+
+
+PNG = imagem()
 
 HOSTIS = ['<script>alert(1)</script>', '"><img src=x onerror=alert(1)>', "'; DROP TABLE lotes;--", '{{ 7*7 }}', 'javascript:alert(1)']
 
@@ -472,11 +486,64 @@ def teste_foto_do_perfil_so_aceita_imagem(bancada):
 
     assert resposta.status_code == 400, 'SVG carrega script e nao pode passar como foto'
 
-    grande = cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('g.png', PNG * 20000, 'image/png')})
+    grande = cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('g.png', b'x' * (2 * 1024 * 1024 + 1), 'image/png')})
 
     assert grande.status_code == 413 and '2 MB' in grande.text
 
     assert bancada.instalacao.perfis.pegar(EMAIL).foto == '' and not any(bancada.cfg.pasta_de_fotos.glob('*')), 'a foto recusada ficou no disco'
+
+
+
+
+@pytest.mark.parametrize('formato, extensao', [('JPEG', 'jpg'), ('PNG', 'png'), ('WEBP', 'webp')])
+def teste_foto_guardada_nao_leva_metadados_e_fica_na_posicao_certa(bancada, formato, extensao):
+
+    exif = Image.Exif()
+
+    exif[0x0110], exif[0x0112] = 'APARELHO-SECRETO', 6  #* modelo do aparelho; orientacao "deitada", que o navegador endireitaria
+
+    enviada = imagem(formato, (1200, 600), exif=exif)
+
+    assert b'APARELHO-SECRETO' in enviada, 'a foto do teste precisa ter o metadado'
+
+    bancada.entrar().post('/perfil', data={'nome': 'A'}, files={'foto': (f'f.{extensao}', enviada, 'image/x')})
+
+    caminho = bancada.cfg.pasta_de_fotos / bancada.instalacao.perfis.pegar(EMAIL).foto
+
+    assert b'APARELHO-SECRETO' not in caminho.read_bytes()
+
+    with Image.open(caminho) as guardada:
+        assert guardada.size == (256, 512) and not guardada.getexif() and guardada.format == formato
+
+
+
+
+def teste_arquivo_que_nao_e_imagem_e_foto_gigante_sao_recusados(bancada, monkeypatch):
+
+    from easycontig_web.web import rotas_de_perfil
+
+    cliente = bancada.entrar(tolerante=True)
+
+    assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.png', b'nada', 'image/png')}).status_code == 400
+
+    exif = b'Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\xff\xff\x01\0\0\0\x06\0\0\0'  #* cortado: falta o fim da lista
+
+    assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.jpg', imagem('JPEG', exif=exif), 'image/jpeg')}).status_code in (303, 400)
+
+    for foto in bancada.cfg.pasta_de_fotos.glob('*'):
+        foto.unlink()
+
+    monkeypatch.setattr(rotas_de_perfil, 'refazer_foto', lambda dados, extensao: {}['chave que falta'])
+
+    assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.png', PNG, 'image/png')}).status_code == 400
+
+    monkeypatch.undo()
+
+    monkeypatch.setitem(rotas_de_perfil.PIXELS_DA_FOTO, 'PNG', 100)
+
+    assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.png', PNG, 'image/png')}).status_code == 400
+
+    assert not any(bancada.cfg.pasta_de_fotos.glob('*'))
 
 
 

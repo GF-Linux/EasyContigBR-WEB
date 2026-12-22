@@ -36,11 +36,15 @@ POR QUE nao nasce classe
     Rotas; o estado (perfis, lotes, cotas) e da Instalacao.
 """
 
+import io
 import secrets
+import threading
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from PIL import Image, ImageOps
+from starlette.concurrency import run_in_threadpool
 
 from easycontig_web.contas.perfil_do_laboratorio import resumo_das_corridas
 from easycontig_web.dados import leitura_de_amostras
@@ -51,6 +55,12 @@ from easycontig_web.web import comum
 EXTENSOES_DE_FOTO = {'.png', '.jpg', '.jpeg', '.webp'}
 
 TETO_DA_FOTO = 2 * 1024 * 1024  #* bytes
+
+LADO_DA_FOTO = 512  #* pixels do maior lado; a pagina mostra 96
+
+PIXELS_DA_FOTO = {'JPEG': 50_000_000, 'PNG': 16_000_000, 'WEBP': 16_000_000}  #* o tamanho declarado, conferido antes de abrir: 2 MB comprimidos viram centenas de MB. o JPEG ja abre reduzido
+
+UMA_FOTO_POR_VEZ = threading.Lock()  #* uma foto no limite de pixels ocupa ~300 MB enquanto e reduzida; varias juntas derrubariam o conteiner
 
 LOTES_NO_PERFIL = 500  #* quantas corridas a pagina de perfil enxerga para o resumo
 
@@ -118,6 +128,35 @@ def pagina_perfil(request: Request, editando: int = 0):
 
 
 
+def refazer_foto(dados, extensao):
+
+    #* a foto redesenhada do zero, na posicao certa e reduzida: o que vinha junto no arquivo (local, data, aparelho) nao passa
+
+    formato = Image.registered_extensions()[extensao]
+
+    with UMA_FOTO_POR_VEZ, Image.open(io.BytesIO(dados), formats=['PNG', 'JPEG', 'WEBP']) as original:
+
+        if original.width * original.height > PIXELS_DA_FOTO[original.format]:
+            raise ValueError('imagem grande demais')
+
+        if original.mode not in ('1', 'P'):  #* reduzir antes de copiar: um JPEG assim nem chega a abrir inteiro. as de paleta perderiam as cores
+            original.thumbnail((LADO_DA_FOTO, LADO_DA_FOTO))
+
+        foto = ImageOps.exif_transpose(original).convert('RGB' if formato == 'JPEG' else 'RGBA')  #* a posicao certa do celular mora nos metadados: aplicar antes de descarta-los
+
+        foto.thumbnail((LADO_DA_FOTO, LADO_DA_FOTO))
+
+    foto.info.clear()
+
+    saida = io.BytesIO()
+
+    foto.save(saida, formato)
+
+    return saida.getvalue()
+
+
+
+
 async def guardar_foto(instalacao, email, foto):
 
     #* confere extensao e tamanho, grava com nome sorteado e apaga a foto anterior; devolve o nome novo (None se nao veio foto)
@@ -134,6 +173,12 @@ async def guardar_foto(instalacao, email, foto):
 
     if len(dados) > TETO_DA_FOTO:
         raise HTTPException(413, 'a foto passa de 2 MB')
+
+    try:
+        dados = await run_in_threadpool(refazer_foto, dados, extensao)
+
+    except Exception:  #* arquivo adulterado faz o Pillow levantar de tudo (struct.error, TypeError...); para quem enviou a resposta e uma so
+        raise HTTPException(400, 'não consegui abrir essa foto; tente outra, em .png, .jpg ou .webp')
 
     pasta = instalacao.cfg.pasta_de_fotos
 
