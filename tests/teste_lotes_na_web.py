@@ -21,6 +21,7 @@ import pytest
 
 from conftest import EMAIL, OUTRO_EMAIL
 from easycontig_web.processamento.fila_de_lotes import NA_FILA, PRONTO
+from easycontig_web.web.rotas_de_envio_de_lote import MAXIMO_POR_ARQUIVO
 
 
 ROTAS_DO_LOTE = ['/lotes/{id}', '/lotes/{id}?tela_do_lote=1', '/api/lotes/{id}', '/lotes/{id}/relatorio', '/lotes/{id}/relatorio.json',
@@ -163,6 +164,21 @@ def teste_teto_de_arquivos_por_lote(montar, ab1):
     resposta = bancada.entrar().post('/lotes', files=[('arquivos', (nome, conteudo, 'application/octet-stream')) for nome, conteudo in um_par(ab1)], data={'referencia': 'curado'})
 
     assert resposta.status_code == 413
+
+
+
+
+def teste_arquivo_grande_demais_e_recusado_pelo_nome(bancada, ab1):
+
+    grande = b'ABIF' + b'\0' * MAXIMO_POR_ARQUIVO
+
+    resposta = bancada.entrar().post('/lotes', files=[('arquivos', (nome, conteudo, 'application/octet-stream')) for nome, conteudo in um_par(ab1) + [('grande.ab1', grande)]], data={'referencia': 'curado'})
+
+    assert resposta.status_code == 413 and 'grande.ab1' in resposta.json()['detail']
+
+    assert not any(bancada.cfg.pasta_de_lotes.iterdir()) and bancada.instalacao.lotes.reivindicar() is None, 'o envio recusado deixou lote para tras'
+
+    bancada.enviar_lote(bancada.entrar(), [('no-limite.ab1', grande[:MAXIMO_POR_ARQUIVO])])
 
 
 
