@@ -157,6 +157,17 @@ def linhas_do_csv(relatorio):
 
 
 
+def teste_nome_que_parece_formula_sai_como_texto_no_csv():
+
+    _, linhas = linhas_do_csv(lote(amostra('=1+1', organismo='@SOMA(A1)', situacao='ok'), amostra('am-1', organismo='Babesia vogeli', situacao='ok')))
+
+    assert [(linha[0], linha[5]) for linha in linhas] == [("'=1+1", "'@SOMA(A1)"), ('am-1', 'Babesia vogeli')]
+
+    assert [executor_de_lote.como_texto(texto) for texto in ('x;=1+1;', 'x;"=1+1', 'a\n=1', 'a;b=c; d', '')] == ["x;'=1+1;", "x;'\"=1+1", "a\n'=1", 'a;b=c; d', '']
+
+
+
+
 def semear(cfg, lote_id, caminhos):
 
     #* copia os traces para a pasta de entrada do lote e devolve as PastasDoLote
