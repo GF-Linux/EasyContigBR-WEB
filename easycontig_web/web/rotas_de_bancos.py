@@ -14,7 +14,8 @@ rotas_de_bancos.py — os bancos de referencia: o catalogo (NCBI) e os bancos pr
 COMO FUNCIONA
 
     Montar do catalogo e sincrono de proposito: sao segundos para os pequenos e
-    quem aperta esta olhando; os grandes avisam o tamanho antes. O banco do
+    quem aperta esta olhando; os grandes avisam o tamanho antes, e so um e
+    montado por vez no servidor (instalacao.montando_catalogo). O banco do
     usuario roda o makeblastdb numa vaga pesada (instalacao.vaga_pesada) e em
     thread, para nao segurar o laco do servidor.
 
@@ -137,22 +138,31 @@ def montar_banco(request: Request, banco_id: str):
 
     u = comum.exigir(request)
 
-    instalacao.limitador.conferir('banco', request, u.email)
-
     if banco_id not in POR_ID:
         raise HTTPException(404, 'banco desconhecido')
 
     if instalacao.estante.existe(banco_id) and not instalacao.e_administrador(u):
         raise HTTPException(403, SO_ADMINISTRADOR_REMONTA)
 
+    if not instalacao.montando_catalogo.acquire(blocking=False):
+        raise HTTPException(409, 'outro banco do catálogo está sendo montado agora; espere ele terminar e tente de novo')
+
     try:
+        instalacao.limitador.conferir('banco', request, u.email)  #* depois da tranca: esperar a vez nao gasta o teto
+
         instalacao.estante.montar(banco_id, instalacao.ncbi)
+
+    except HTTPException:
+        raise
 
     except BancoOcupado as erro:
         raise HTTPException(409, str(erro))
 
     except Exception as erro:
         return falha_na_tela(request, erro, f'não foi possível montar o banco {banco_id}; tente de novo. O motivo completo está no log.')
+
+    finally:
+        instalacao.montando_catalogo.release()
 
     return RedirectResponse(f'/bancos?feito={quote(banco_id)}', status_code=303)
 
@@ -212,8 +222,13 @@ async def enviar_banco(request: Request, apelido: str = Form(...), fasta: Upload
 
     u = comum.exigir(request)
 
+    if u.email in instalacao.montando_banco:  #* sem await entre conferir e marcar: no laco do servidor ninguem entra no meio
+        raise HTTPException(409, 'já há um banco seu sendo montado; espere ele terminar e envie de novo')
+
     if not cabe_mais_um(request, instalacao.cotas.situacao(u.email)):
         return RedirectResponse('/bancos', status_code=303)
+
+    instalacao.montando_banco.add(u.email)
 
     try:
         banco_id = id_do_usuario(u.email, apelido.strip())
@@ -234,6 +249,9 @@ async def enviar_banco(request: Request, apelido: str = Form(...), fasta: Upload
 
     except Exception as erro:
         return falha_na_tela(request, erro, 'não foi possível montar o seu banco; tente de novo. O motivo completo está no log.')
+
+    finally:
+        instalacao.montando_banco.discard(u.email)
 
     return RedirectResponse('/bancos?feito=meu', status_code=303)
 
