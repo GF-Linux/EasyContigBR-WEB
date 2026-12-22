@@ -207,8 +207,6 @@ async def criar_lote(request: Request, arquivos: list[UploadFile] = File(...), n
 
     u = comum.exigir(request)
 
-    instalacao.limitador.conferir('envio', request, u.email)
-
     referencia = (referencia or '').strip()
 
     conferir_referencia(instalacao, u.email, referencia)

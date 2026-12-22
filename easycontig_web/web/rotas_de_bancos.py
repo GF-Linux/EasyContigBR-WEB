@@ -212,8 +212,6 @@ async def enviar_banco(request: Request, apelido: str = Form(...), fasta: Upload
 
     u = comum.exigir(request)
 
-    instalacao.limitador.conferir('banco', request, u.email)
-
     if not cabe_mais_um(request, instalacao.cotas.situacao(u.email)):
         return RedirectResponse('/bancos', status_code=303)
 
