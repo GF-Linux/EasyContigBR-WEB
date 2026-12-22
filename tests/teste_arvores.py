@@ -1309,6 +1309,27 @@ def teste_a_tela_explica_por_que_nao_ha_botao(bancada):
 
 
 
+def teste_so_a_sequencia_longa_demais_fica_de_fora_e_a_tela_diz_qual(bancada):
+
+    cliente = bancada.entrar()
+
+    lote_id = lote_pronto(bancada)
+
+    trabalho = bancada.cfg.pastas_do_lote(lote_id).trabalho
+
+    nomes = semear(trabalho, '18S', 5)
+
+    (trabalho / f'{nomes[0]}.cons.fa').write_text('>c\n' + 'ACGT' * 1251 + '\n')
+
+    pagina = cliente.get(f'/lotes/{lote_id}/arvore').text
+
+    assert 'Montar árvore' in pagina and '(4 amostras)' in pagina
+
+    assert f'1 amostra(s) de fora: {nomes[0]}. A sequência passa de 5000 bases' in pagina
+
+
+
+
 def teste_par_nao_conferido_continua_na_arvore_e_o_blast_vale_mais_que_o_banco_do_lote(cfg, trabalho, monkeypatch):
 
     #! None nao e False: com 3 ou mais leituras o par nao e conferido, e tirar essas amostras sumiria com amostra boa
