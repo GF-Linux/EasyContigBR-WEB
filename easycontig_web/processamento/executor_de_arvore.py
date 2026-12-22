@@ -325,7 +325,8 @@ def desenhar(resultado, destino):
 
         import matplotlib  #! importados aqui de proposito: o modulo carrega (e o Newick sai) mesmo numa maquina sem matplotlib
         matplotlib.use('Agg')
-        import matplotlib.pyplot as plt
+        matplotlib.rcParams['text.parse_math'] = False  #! nome de amostra e texto: um '$' nele viraria formula e a figura nao sairia
+        from matplotlib.figure import Figure
         from io import StringIO
         from Bio import Phylo
 
@@ -345,7 +346,9 @@ def desenhar(resultado, destino):
 
         boletim = resultado.boletim
 
-        figura, eixo = plt.subplots(figsize=(9, max(3.5, 0.42 * len(arvore.get_terminals()))))
+        figura = Figure(figsize=(9, max(3.5, 0.42 * len(arvore.get_terminals()))))  #! Figure, e nao plt.subplots: o pyplot guardaria a figura ate o fim do processo se o desenho falhasse
+
+        eixo = figura.subplots()
 
         Phylo.draw(arvore, axes=eixo, do_show=False, branch_labels=rotulo_do_ramo)
 
@@ -360,8 +363,6 @@ def desenhar(resultado, destino):
         figura.tight_layout()
 
         figura.savefig(destino, dpi=140)
-
-        plt.close(figura)
 
         return destino
 

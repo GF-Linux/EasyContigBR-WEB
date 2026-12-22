@@ -827,6 +827,25 @@ def teste_desenhar_grava_a_figura_e_uma_falha_nao_derruba(tmp_path, caplog):
 
 
 
+def teste_cifrao_no_nome_da_amostra_nao_impede_a_figura(tmp_path):
+
+    import matplotlib.pyplot as plt
+
+    antes = plt.get_fignums()
+
+    for marcador, nome in (('16S', 'gato$^$1'), ('$^$', 'gato1')):
+
+        resultado = ResultadoDaArvore(marcador, boletim=boletim_fabricado(), newick=f'({nome}:0.1,(b:0.1,c:0.2)0.99:0.3);')
+
+        assert executor_de_arvore.desenhar(resultado, tmp_path / f'{nome}.png') is not None
+
+    executor_de_arvore.desenhar(resultado, tmp_path / 'pasta_que_nao_existe' / 'x.png')
+
+    assert plt.get_fignums() == antes, 'figura guardada no processo do trabalhador'
+
+
+
+
 def teste_pedir_arvore_alem_do_limite_da_conta_responde_409(bancada):
 
     cliente = bancada.entrar(tolerante=True)
