@@ -27,7 +27,8 @@
 #
 #     0. a origem existe e nao esta vazia?      fila.sqlite3 ausente -> FALHOU, sai com 1
 #                                               0 lotes E 0 arquivos -> FALHOU, salvo PERMITIR_VAZIO=1
-#     1. o banco                                sqlite3 "VACUUM INTO" <destino>/<carimbo>/fila.sqlite3
+#     1. o banco                                sqlite3 "VACUUM INTO" <rascunho>/fila.sqlite3, como o DONO dos dados e nao como root;
+#                                               conferido la mesmo (etapa 3) e so entao movido para <destino>/<carimbo>/
 #     2. os arquivos                            rsync -a --delete de lotes/ (e bancos/, se existir)
 #                                               --link-dest no backup anterior: o que nao mudou vira link fisico
 #     3. a copia foi lida?                      COUNT(*) da origem == COUNT(*) da copia; PRAGMA integrity_check == ok;
@@ -83,6 +84,24 @@ chmod 700 "$DESTINO" "$alvo"  #! dado de sequenciamento nao publicado: a copia n
 
 echo "[$(date -Is)] backup de $DADOS → $alvo"
 
+dono="$(stat -c %u "$DADOS")"
+
+como_dono() {  #* todo sqlite3 passa por aqui: o banco e do conteiner, e quem o abre nao precisa ser root. -safe (SQL nao roda programa) so nas leituras: ele recusa o VACUUM INTO
+  if [ "$(id -u)" -eq 0 ]; then
+    setpriv --reuid="$dono" --regid="$(stat -c %g "$DADOS")" --clear-groups --no-new-privs "$@"
+  else
+    "$@"
+  fi
+}
+
+for item in fila.sqlite3 lotes bancos; do
+  if [ -L "$DADOS/$item" ]; then  #* o app nunca cria link aqui, e segui-lo copiaria outra pasta da maquina
+    echo "  FALHOU: $DADOS/$item é um link, e devia ser o próprio arquivo ou pasta" >&2
+    rmdir "$alvo" 2>/dev/null || true
+    exit 1
+  fi
+done
+
 if [ ! -f "$DADOS/fila.sqlite3" ]; then  #! A ORIGEM PRECISA EXISTIR ANTES DE QUALQUER COISA (2026-08-11): volume desmontado + reinicio do conteiner produzem uma origem que existe e esta vazia, e um backup vazio certificado como bom e pior do que backup nenhum
   echo "  FALHOU: $DADOS/fila.sqlite3 não existe — origem errada ou volume desmontado" >&2
   rmdir "$alvo" 2>/dev/null || true
@@ -95,7 +114,7 @@ if [ ! -d "$DADOS/lotes" ]; then  #! sem esta linha o `find` abaixo falhava e o 
   exit 1
 fi
 
-n_lotes_no_banco="$(sqlite3 "$DADOS/fila.sqlite3" 'SELECT COUNT(*) FROM lotes' 2>/dev/null || echo 0)"
+n_lotes_no_banco="$(como_dono sqlite3 -safe "$DADOS/fila.sqlite3" 'SELECT COUNT(*) FROM lotes' 2>/dev/null || echo 0)"
 
 n_arquivos_na_origem="$(find "$DADOS/lotes" -type f 2>/dev/null | wc -l)"
 
@@ -106,9 +125,15 @@ if [ "$n_lotes_no_banco" -eq 0 ] && [ "$n_arquivos_na_origem" -eq 0 ] && [ "${PE
   exit 1
 fi
 
-sqlite3 "$DADOS/fila.sqlite3" "VACUUM INTO '$alvo/fila.sqlite3'"  #* 1. o banco, consistente, sem parar o servidor
+rascunho="$(mktemp -d)"  #* o dono dos dados nao entra em $DESTINO (700, do root): a copia nasce aqui e o root so a move
 
-echo "  banco: $(du -h "$alvo/fila.sqlite3" | cut -f1)"
+trap 'rm -rf "$rascunho"' EXIT
+
+chown "$dono" "$rascunho"
+
+como_dono sqlite3 "$DADOS/fila.sqlite3" "VACUUM INTO '$rascunho/fila.sqlite3'"  #* 1. o banco, consistente, sem parar o servidor
+
+echo "  banco: $(du -h "$rascunho/fila.sqlite3" | cut -f1)"
 
 anterior="$(ls -1d "$DESTINO"/*/ 2>/dev/null | grep -Ev "$carimbo" | while read -r pasta; do basename "$pasta" | grep -Eq "$PADRAO_DE_NOME" && echo "$pasta"; done | tail -1 || true)"  #* 2. --link-dest aponta para o backup anterior: trinta dias de backup diario de um acervo que quase nao muda custam quase o tamanho de UM. so pastas com cara de backup: o original pegava a ultima pasta em ordem alfabetica, e uma pasta estranha no destino desligava o link-dest em silencio
 
@@ -123,9 +148,9 @@ else
   echo "  bancos: nenhum ($DADOS/bancos não existe)"
 fi
 
-n_origem="$(sqlite3 "$DADOS/fila.sqlite3" 'SELECT COUNT(*) FROM lotes' 2>/dev/null || echo x)"  #! 3. um backup que nunca foi lido nao e backup: a copia abre? os numeros batem? senao, apaga e FALHA, para o cron reclamar hoje e nao no dia de restaurar
+n_origem="$(como_dono sqlite3 -safe "$DADOS/fila.sqlite3" 'SELECT COUNT(*) FROM lotes' 2>/dev/null || echo x)"  #! 3. um backup que nunca foi lido nao e backup: a copia abre? os numeros batem? senao, apaga e FALHA, para o cron reclamar hoje e nao no dia de restaurar
 
-n_copia="$(sqlite3 "$alvo/fila.sqlite3" 'SELECT COUNT(*) FROM lotes' 2>/dev/null || echo y)"
+n_copia="$(como_dono sqlite3 -safe "$rascunho/fila.sqlite3" 'SELECT COUNT(*) FROM lotes' 2>/dev/null || echo y)"
 
 if [ "$n_origem" != "$n_copia" ]; then
   echo "  FALHOU: origem tem $n_origem lotes, a cópia tem $n_copia" >&2
@@ -133,11 +158,13 @@ if [ "$n_origem" != "$n_copia" ]; then
   exit 1
 fi
 
-if ! sqlite3 "$alvo/fila.sqlite3" 'PRAGMA integrity_check' | grep -qx ok; then
+if ! como_dono sqlite3 -safe "$rascunho/fila.sqlite3" 'PRAGMA integrity_check' | grep -qx ok; then
   echo "  FALHOU: integrity_check recusou a cópia" >&2
   rm -rf "$alvo"
   exit 1
 fi
+
+install -m 600 "$rascunho/fila.sqlite3" "$alvo/fila.sqlite3"
 
 n_arquivos_depois="$(find "$DADOS/lotes" -type f 2>/dev/null | wc -l)"  #! a arvore de arquivos e o que este backup existe para salvar, e ate 2026-08-11 nada a conferia: o banco e o indice, os .ab1 sao o acervo. contada DE NOVO depois do rsync: um envio pode ter chegado no meio
 
