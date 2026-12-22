@@ -161,6 +161,42 @@ def teste_fila_e_atendida_na_ordem_de_chegada(lotes):
 
 
 
+def teste_as_contas_se_revezam_na_fila(lotes, monkeypatch):
+
+    relogio = iter(f'2026-12-22T10:00:{segundo:02}+00:00' for segundo in range(60))
+
+    monkeypatch.setattr(fila, 'agora', lambda: next(relogio))
+
+    monkeypatch.setattr(fila_de_lotes, 'agora', lambda: next(relogio))
+
+    for dono, nome in (('a', 'a1'), ('a', 'a2'), ('a', 'a3'), ('b', 'b1'), ('b', 'b2')):
+        lote_na_fila(lotes, dono=dono, nome=nome)
+
+    assert [lotes.reivindicar().nome for _ in range(5)] == ['a1', 'b1', 'a2', 'b2', 'a3']
+
+
+
+
+def teste_uma_conta_tem_um_limite_de_arvores_em_andamento(lotes):
+
+    arvores = FilaDeArvores(lotes.banco)
+
+    pedidos = [arvores.novo_pedido(f'L{indice}', 'a') for indice in range(fila_de_arvores.MAXIMO_POR_CONTA)]
+
+    with pytest.raises(fila_de_arvores.MuitasArvores, match='espere'):
+        arvores.novo_pedido('mais-um', 'a')
+
+    assert arvores.novo_pedido('L0', 'a') == pedidos[0], 'o segundo clique no mesmo lote nao e pedido novo'
+
+    arvores.novo_pedido('de-outro', 'b')
+
+    arvores.falhar(pedidos[0], 'x')
+
+    arvores.novo_pedido('mais-um', 'a')
+
+
+
+
 def teste_reivindicar_grava_quem_pegou(lotes):
 
     lote_id = lote_rodando(lotes, 'deck:777')

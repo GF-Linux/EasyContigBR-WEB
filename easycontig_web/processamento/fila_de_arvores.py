@@ -82,6 +82,8 @@ from easycontig_web.processamento.fila import NA_FILA, RODANDO, PRONTO, FALHOU, 
 
 ATIVOS = (NA_FILA, RODANDO)  #* pedido que ainda vai dar trabalho: so um por lote
 
+MAXIMO_POR_CONTA = 5  #* arvores ativas de uma conta; so uma roda por vez no servidor inteiro, e cada uma pode levar uma hora
+
 
 
 
@@ -96,6 +98,15 @@ def ler_resumo(texto):
         return []
 
     return dados if isinstance(dados, list) else []
+
+
+
+
+class MuitasArvores(Exception):
+
+    #* a conta ja tem MAXIMO_POR_CONTA arvores na fila ou rodando; a rota diz "espere uma terminar"
+
+    pass
 
 
 
@@ -175,6 +186,9 @@ class FilaDeArvores(fila.Fila):
 
             if existente:
                 return existente['id']
+
+            if con.execute(f'SELECT COUNT(*) FROM arvores WHERE dono=? AND status IN ({marcas})', (dono, *ATIVOS)).fetchone()[0] >= MAXIMO_POR_CONTA:
+                raise MuitasArvores(f'você já tem {MAXIMO_POR_CONTA} árvores em andamento, que é o limite; espere uma terminar e peça de novo')
 
             con.execute('INSERT INTO arvores (id, lote_id, dono, status, criado_em) VALUES (?,?,?,?,?)', (pedido_id, lote_id, dono, NA_FILA, agora()))
 

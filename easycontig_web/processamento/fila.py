@@ -15,7 +15,7 @@ COMO FUNCIONA — a vida de um registro em qualquer fila
 ======================================================
 
     NA_FILA ----reivindicar(eu)----> RODANDO ----concluir(id, eu)----> PRONTO
-       ^          (o mais antigo;       |   \\
+       ^          (conta a conta;       |   \\
        |           UPDATE condicional:  |    '---falhar(id, erro, eu)--> FALHOU
        |           quem perde a corrida |
        |           pega 0 linhas e      '---- gravar_do_dono(...): so grava se `trabalhador` da linha == eu
@@ -219,7 +219,9 @@ class Fila:
 
     def reivindicar(self, trabalhador=''):
 
-        #* marca o registro mais antigo em NA_FILA como RODANDO e devolve como ficou — ou None se a fila esta vazia.
+        #* marca o proximo registro em NA_FILA como RODANDO e devolve como ficou — ou None se a fila esta vazia.
+        #* as contas se revezam: vai a que esta ha mais tempo sem ser atendida (nunca atendida = primeiro), e dentro dela o mais antigo
+        #* shortcut: a vez sai das linhas que ainda existem; quem apaga cada corrida que termina volta para a frente. se virar abuso, guardar a vez por conta
         #* o UPDATE condicional e o que deixa dois trabalhadores dividirem a fila: quem perde a corrida atualiza 0 linhas
 
         with self.banco.transacao() as con:
@@ -227,7 +229,9 @@ class Fila:
             if self.um_por_vez and con.execute(f'SELECT 1 FROM {self.tabela} WHERE status=? LIMIT 1', (RODANDO,)).fetchone():
                 return None
 
-            linha = con.execute(f'SELECT id FROM {self.tabela} WHERE status=? ORDER BY criado_em LIMIT 1', (NA_FILA,)).fetchone()
+            linha = con.execute(
+                f'SELECT id FROM {self.tabela} AS da_fila WHERE status=? '
+                f'ORDER BY (SELECT MAX(iniciado_em) FROM {self.tabela} WHERE dono=da_fila.dono), criado_em LIMIT 1', (NA_FILA,)).fetchone()
 
             if not linha:
                 return None
