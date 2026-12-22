@@ -225,7 +225,7 @@ async def enviar_banco(request: Request, apelido: str = Form(...), fasta: Upload
         if len(dados) > TETO_DO_FASTA:
             raise ErroDoBanco(f'o FASTA passa de {TETO_DO_FASTA // (1024 * 1024)} MB')
 
-        with instalacao.vaga_pesada():
+        with instalacao.vaga_pesada(u.email):
             await run_in_threadpool(instalacao.estante.montar_do_usuario, banco_id, dados.decode('utf-8', 'replace'))
 
     except HTTPException:

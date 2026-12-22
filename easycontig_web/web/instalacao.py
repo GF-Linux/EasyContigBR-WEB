@@ -85,6 +85,8 @@ import os
 import secrets
 import threading
 
+from collections import Counter
+
 from fastapi import HTTPException
 
 from cliente_ncbi import ClienteNcbi
@@ -144,6 +146,10 @@ class Instalacao:
         self.max_pesadas = max(1, inteiro_do_ambiente('EASYCONTIG_MAX_PESADAS', MAX_PESADAS_PADRAO)) if max_pesadas is None else max_pesadas
 
         self.vagas = threading.BoundedSemaphore(self.max_pesadas)
+
+        self.vagas_por_conta = Counter()  #* e-mail -> vagas pesadas em uso
+
+        self.tranca_das_vagas = threading.Lock()
 
         self.max_corpo = inteiro_do_ambiente('EASYCONTIG_MAX_CORPO', cfg.maximo_de_bytes + FOLGA_MULTIPART) if max_corpo is None else max_corpo
 
@@ -220,17 +226,33 @@ class Instalacao:
 
 
     @contextlib.contextmanager
-    def vaga_pesada(self):
+    def vaga_pesada(self, email=''):
 
-        #* uma das max_pesadas vagas para remontar amostra ou consultar o BLAST; sem vaga, 503 na hora em vez de fila
+        #* uma das max_pesadas vagas para remontar amostra ou consultar o BLAST; sem vaga, 503 na hora em vez de fila.
+        #* uma conta usa todas menos uma: sempre sobra vaga para as outras
 
-        if not self.vagas.acquire(blocking=False):
+        with self.tranca_das_vagas:
+
+            coube = not (email and self.vagas_por_conta[email] >= max(1, self.max_pesadas - 1)) and self.vagas.acquire(blocking=False)
+
+            if coube:
+                self.vagas_por_conta[email] += 1
+
+        if not coube:
             raise HTTPException(503, 'o servidor está ocupado montando outras amostras; tente de novo', headers={'Retry-After': str(SEGUNDOS_PARA_TENTAR_DE_NOVO)})
 
         try:
             yield
 
         finally:
+
+            with self.tranca_das_vagas:
+
+                self.vagas_por_conta[email] -= 1
+
+                if not self.vagas_por_conta[email]:
+                    del self.vagas_por_conta[email]
+
             self.vagas.release()
 
 

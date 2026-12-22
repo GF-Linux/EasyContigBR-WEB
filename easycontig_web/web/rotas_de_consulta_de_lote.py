@@ -156,7 +156,7 @@ def api_consultar(request: Request, lote_id: str, chave: str, banco: str):
     if busca is None:
         raise HTTPException(500, SEM_BLASTN)
 
-    with instalacao.vaga_pesada():
+    with instalacao.vaga_pesada(u.email):
 
         montagem = cromatograma.remontar(instalacao.cfg, lote_id, fatos)
 
@@ -219,7 +219,7 @@ def api_traco(request: Request, lote_id: str, chave: str):
 
     fatos = amostra_ou_404(relatorio_ou_404(instalacao, lote_id), chave)
 
-    with instalacao.vaga_pesada():
+    with instalacao.vaga_pesada(u.email):
         dados = cromatograma.traco_da_amostra(instalacao.cfg, lote_id, fatos)
 
     if not dados:

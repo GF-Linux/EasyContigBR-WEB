@@ -396,6 +396,30 @@ def teste_a_vaga_pesada_recusa_na_hora_quando_lota(montar):
 
 
 
+def teste_uma_conta_nao_ocupa_todas_as_vagas(montar):
+
+    instalacao = montar(MAX_PESADAS='3').instalacao
+
+    with instalacao.vaga_pesada('a'), instalacao.vaga_pesada('a'):
+
+        with pytest.raises(HTTPException) as erro:
+
+            with instalacao.vaga_pesada('a'):
+                pass
+
+        assert erro.value.status_code == 503
+
+        with instalacao.vaga_pesada('b'):
+            pass
+
+    assert not instalacao.vagas_por_conta
+
+    with instalacao.vaga_pesada('a'):
+        pass
+
+
+
+
 def teste_a_vaga_volta_depois_de_usada(montar):
 
     #* sem o finally, uma excecao la dentro vazaria a vaga e o teto encolheria a cada erro ate o site parar
