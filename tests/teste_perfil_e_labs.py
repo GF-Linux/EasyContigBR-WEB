@@ -232,7 +232,19 @@ def teste_sem_linha_o_perfil_vem_com_os_padroes(perfis):
 
     p = perfis.pegar('joao.silva@ufrrj.br')
 
-    assert p.nome == 'joao.silva' and p.especies == [] and p.links == [] and p.chave == '' and p.foto == ''
+    assert p.nome == '' and p.especies == [] and p.links == [] and p.chave == '' and p.foto == ''
+
+
+
+
+def teste_nomes_iguais_saem_na_ordem_da_chave_publica(perfis):
+
+    for letra in 'abcdefgh':
+        perfis.salvar(f'{letra}@ufrrj.br', nome='Ana')
+
+    chaves = [p.chave for p in perfis.listar()]
+
+    assert len(chaves) == 8 and chaves == sorted(chaves)
 
 
 
