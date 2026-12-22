@@ -103,6 +103,12 @@ POST_SEM_SESSAO = {'/entrar'}  #* o unico POST que quem nao entrou pode fazer
 
 MEGA = 1024 * 1024
 
+TETOS_DE_CORPO = {'/bancos/meu': 32 * MEGA, '/perfil': 8 * MEGA}  #* os mesmos do nginx; /lotes usa o teto de envio (max_corpo)
+
+TETO_DOS_OUTROS = MEGA  #* os demais POST sao formulario curto ou um botao
+
+REGRA_DO_ENVIO = {'/lotes': 'envio', '/perfil': 'envio', '/bancos/meu': 'banco'}  #* rotas que recebem arquivo: a taxa e conferida antes de o corpo ser lido
+
 GZIP_A_PARTIR_DE = 1024  #* bytes
 
 TAMANHO_DO_NONCE = 16  #* bytes do token_urlsafe que vai na CSP de cada resposta
@@ -167,9 +173,15 @@ def origem_confere(request, url_base=''):
 
 def teto_do_caminho(instalacao, caminho):
 
-    #* rota aberta a quem nao tem sessao paga o teto pequeno; o resto segue no teto de envio
+    #* rota aberta a quem nao tem sessao paga o teto pequeno; so o envio de corrida tem o teto grande
 
-    return instalacao.max_corpo_sem_sessao if caminho in POST_SEM_SESSAO else instalacao.max_corpo
+    if caminho in POST_SEM_SESSAO:
+        return instalacao.max_corpo_sem_sessao
+
+    if caminho == '/lotes':
+        return instalacao.max_corpo
+
+    return min(instalacao.max_corpo, TETOS_DE_CORPO.get(caminho, TETO_DOS_OUTROS))
 
 
 
@@ -239,20 +251,18 @@ async def limite_de_leitura(request, call_next):
 
             return JSONResponse({'detail': 'entre para continuar'}, status_code=401)
 
-        if not request.headers.get('content-length'):
+        if caminho in REGRA_DO_ENVIO:
 
-            teto = teto_do_caminho(instalacao, caminho)
+            try:
+                instalacao.limitador.conferir(REGRA_DO_ENVIO[caminho], request, quem_entrou(request))
 
-            corpo = bytearray()
+                with instalacao.envio_em_curso(quem_entrou(request), int(request.headers.get('content-length') or teto_do_caminho(instalacao, caminho))):
+                    return await receber(request, call_next)
 
-            async for pedaco in request.stream():
+            except HTTPException as erro:
+                return erro_http(request, erro)
 
-                corpo.extend(pedaco)
-
-                if len(corpo) > teto:
-                    return JSONResponse({'detail': recado_do_teto(teto)}, status_code=413)
-
-            request._body = bytes(corpo)  #! e assim que o Starlette guarda um corpo ja lido: o BaseHTTPMiddleware reentrega _body a rota
+        return await receber(request, call_next)
 
     if request.method in ('GET', 'HEAD'):
 
@@ -261,6 +271,30 @@ async def limite_de_leitura(request, call_next):
 
         except HTTPException as erro:
             return JSONResponse({'detail': erro.detail}, status_code=429, headers=erro.headers or {})
+
+    return await call_next(request)
+
+
+
+
+async def receber(request, call_next):
+
+    #* entrega o POST a rota; corpo sem content-length e lido aqui, aos pedacos, ate o teto
+
+    if not request.headers.get('content-length'):
+
+        teto = teto_do_caminho(comum.instalacao_de(request), request.url.path)
+
+        corpo = bytearray()
+
+        async for pedaco in request.stream():
+
+            corpo.extend(pedaco)
+
+            if len(corpo) > teto:
+                return JSONResponse({'detail': recado_do_teto(teto)}, status_code=413)
+
+        request._body = bytes(corpo)  #! e assim que o Starlette guarda um corpo ja lido: o BaseHTTPMiddleware reentrega _body a rota
 
     return await call_next(request)
 

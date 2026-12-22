@@ -161,8 +161,6 @@ async def salvar_perfil(request: Request, nome: str = Form(''), laboratorio: str
 
     u = comum.exigir(request)
 
-    instalacao.limitador.conferir('envio', request, u.email)
-
     nome_da_foto = await guardar_foto(instalacao, u.email, foto)
 
     instalacao.perfis.salvar(u.email, nome=nome, laboratorio=laboratorio, instituicao=instituicao, sobre=sobre, especies=especies,

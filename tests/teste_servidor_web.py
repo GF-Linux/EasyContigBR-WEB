@@ -326,6 +326,58 @@ def teste_envio_esbarra_no_teto(montar, ab1):
 
 
 
+@pytest.mark.parametrize('caminho, regra', [('/lotes', 'LIM_ENVIO'), ('/perfil', 'LIM_ENVIO'), ('/bancos/meu', 'LIM_BANCO')])
+def teste_a_taxa_de_envio_e_conferida_antes_de_ler_o_corpo(montar, caminho, regra):
+
+    cliente = montar(**{regra: '1'}).entrar()
+
+    cliente.post(caminho, headers=JSON)
+
+    lido = {'bytes': 0}
+
+    resposta = cliente.post(caminho, content=corpo_em_pedacos(contador=lido), headers={**FORMULARIO, **JSON})
+
+    assert resposta.status_code == 429 and lido['bytes'] == 0
+
+
+
+
+def teste_cada_rota_tem_o_seu_teto_de_corpo(bancada):
+
+    from easycontig_web.servidor_web import teto_do_caminho
+
+    teto = {caminho: teto_do_caminho(bancada.instalacao, caminho) for caminho in ('/lotes', '/bancos/meu', '/perfil', '/sair')}
+
+    assert teto['/lotes'] == bancada.instalacao.max_corpo > teto['/bancos/meu'] > teto['/perfil'] > teto['/sair']
+
+
+
+
+def teste_envios_ao_mesmo_tempo_somam_ate_o_teto(montar):
+
+    instalacao = montar(MAX_CORPO='100').instalacao
+
+    def recusa(email, tamanho):
+
+        with pytest.raises(HTTPException) as erro:
+
+            with instalacao.envio_em_curso(email, tamanho):
+                pass
+
+        return erro.value.status_code
+
+    with instalacao.envio_em_curso('a', 60), instalacao.envio_em_curso('a', 40), instalacao.envio_em_curso('b', 90):
+
+        assert recusa('a', 1) == 429 and recusa('c', 11) == 503
+
+        with instalacao.envio_em_curso('c', 10):
+            pass
+
+    assert instalacao.envios == {}, 'a reserva tem de ser devolvida'
+
+
+
+
 def teste_login_repetido_e_barrado(montar):
 
     #* sem teto, tentar e-mail atras de e-mail e adivinhacao de graca

@@ -147,6 +147,10 @@ class Instalacao:
 
         self.max_corpo = inteiro_do_ambiente('EASYCONTIG_MAX_CORPO', cfg.maximo_de_bytes + FOLGA_MULTIPART) if max_corpo is None else max_corpo
 
+        self.envios = {}  #* e-mail -> bytes de envio sendo recebidos agora
+
+        self.tranca_dos_envios = threading.Lock()
+
         self.max_corpo_sem_sessao = inteiro_do_ambiente('EASYCONTIG_MAX_CORPO_SEM_SESSAO', MAX_CORPO_SEM_SESSAO_PADRAO) if max_corpo_sem_sessao is None else max_corpo_sem_sessao
 
         self.administradores = administradores_do_ambiente() if administradores is None else set(administradores)
@@ -232,6 +236,39 @@ class Instalacao:
 
         finally:
             self.vagas.release()
+
+
+    @contextlib.contextmanager
+    def envio_em_curso(self, email, tamanho):
+
+        #* reserva o tamanho do envio enquanto ele e recebido: uma conta ate max_corpo somado, o servidor inteiro ate o dobro.
+        #* conta por bytes e nao por envios: uma turma mandando pares ao mesmo tempo passa; o primeiro envio sempre passa
+
+        with self.tranca_dos_envios:
+
+            da_conta = self.envios.get(email, 0)
+
+            de_todos = sum(self.envios.values())
+
+            if da_conta and da_conta + tamanho > self.max_corpo:
+                raise HTTPException(429, 'já há um envio grande desta conta em andamento; espere ele terminar e mande de novo', headers={'Retry-After': str(SEGUNDOS_PARA_TENTAR_DE_NOVO)})
+
+            if de_todos and de_todos + tamanho > 2 * self.max_corpo:
+                raise HTTPException(503, 'o servidor está recebendo outros envios grandes; tente de novo em instantes', headers={'Retry-After': str(SEGUNDOS_PARA_TENTAR_DE_NOVO)})
+
+            self.envios[email] = da_conta + tamanho
+
+        try:
+            yield
+
+        finally:
+
+            with self.tranca_dos_envios:
+
+                self.envios[email] -= tamanho
+
+                if not self.envios[email]:
+                    del self.envios[email]
 
 
     def e_administrador(self, usuario):
