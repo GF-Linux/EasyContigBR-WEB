@@ -66,6 +66,8 @@ MEGA = 1024 * 1024
 
 BRASILIA = timezone(timedelta(hours=-3))  #* o conteiner roda em UTC: sem isto, o envio das 21 h sairia com a data de amanha
 
+TAMANHO_DO_NOME = 120  #* letras do nome da corrida; ele aparece na lateral de toda pagina
+
 PEDACO = MEGA  #* quanto le de cada arquivo por vez
 
 MAXIMO_POR_ARQUIVO = 5 * MEGA  #* medido em 1527 traces de producao: o maior tem 0,4 MB
@@ -127,7 +129,9 @@ def nome_automatico(arquivos):
 
     #* 'amostra12_F · 21/12/2026' para quem nao deu nome: todas se chamavam "lote" e ficavam iguais na lateral
 
-    return f'{Path(nome_no_disco(arquivos[0])).stem} · {datetime.now(BRASILIA):%d/%m/%Y}'
+    data = f' · {datetime.now(BRASILIA):%d/%m/%Y}'
+
+    return Path(nome_no_disco(arquivos[0])).stem[:TAMANHO_DO_NOME - len(data)] + data
 
 
 
@@ -221,7 +225,7 @@ async def criar_lote(request: Request, arquivos: list[UploadFile] = File(...), n
 
     conferir_nomes(aceitos)
 
-    lote_id = abrir_lote(instalacao, u.email, nome.strip() or nome_automatico(aceitos), len(aceitos), referencia, tamanho_declarado(request))
+    lote_id = abrir_lote(instalacao, u.email, (nome.strip() or nome_automatico(aceitos))[:TAMANHO_DO_NOME], len(aceitos), referencia, tamanho_declarado(request))
 
     pastas = cfg.pastas_do_lote(lote_id)
 

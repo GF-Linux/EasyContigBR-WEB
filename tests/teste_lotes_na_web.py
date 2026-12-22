@@ -157,6 +157,21 @@ def teste_arquivo_vazio_com_extensao_certa_nao_derruba_o_servidor(bancada):
 
 
 
+def teste_nome_da_corrida_e_cortado(bancada, ab1):
+
+    lote_id = bancada.enviar_lote(bancada.entrar(), um_par(ab1), nome='n' * 5000)
+
+    assert bancada.lote(lote_id).nome == 'n' * 120
+
+    lote_id = bancada.enviar_lote(bancada.entrar(), [('n' * 200 + '.ab1', ab1['amostra12_F_BTF2.ab1'])], nome='')
+
+    nome = bancada.lote(lote_id).nome
+
+    assert len(nome) == 120 and nome[-14:-10] == 'n · ', 'o nome automatico longo nao perde a data'
+
+
+
+
 def teste_teto_de_arquivos_por_lote(montar, ab1):
 
     bancada = montar(MAX_ARQUIVOS='1')
