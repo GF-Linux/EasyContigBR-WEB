@@ -125,6 +125,35 @@ def conferir_nomes(arquivos):
 
 
 
+async def conferir_conteudo(arquivos):
+
+    #* o nome qualquer um escolhe; o comeco do arquivo diz o que ele e. o tracy recusa o que nao comeca assim, e aqui a pessoa ainda pode corrigir
+
+    estranhos = []
+
+    for arquivo in arquivos:
+
+        nome = nome_no_disco(arquivo)
+
+        if any(ord(letra) < 32 or ord(letra) == 127 for letra in nome):
+            raise HTTPException(400, 'há um nome de arquivo com caractere de controle (quebra de linha, por exemplo)')
+
+        assinatura = comum.EXT_ACEITAS[Path(nome).suffix.lower()]
+
+        if await arquivo.read(len(assinatura)) != assinatura:
+            estranhos.append(nome)
+
+        await arquivo.seek(0)
+
+    if estranhos:
+
+        exemplos = ', '.join(estranhos[:3]) + (', …' if len(estranhos) > 3 else '')
+
+        raise HTTPException(400, f'{len(estranhos)} arquivo(s) não são leitura de sequenciador, apesar da extensão: {exemplos}')
+
+
+
+
 def nome_automatico(arquivos):
 
     #* 'amostra12_F · 21/12/2026' para quem nao deu nome: todas se chamavam "lote" e ficavam iguais na lateral
@@ -215,13 +244,16 @@ async def criar_lote(request: Request, arquivos: list[UploadFile] = File(...), n
 
     conferir_referencia(instalacao, u.email, referencia)
 
-    aceitos = [arquivo for arquivo in arquivos if Path(arquivo.filename or '').suffix.lower() in comum.EXT_ACEITAS]
+    aceitos = [arquivo for arquivo in arquivos if Path(arquivo.filename or '').suffix.lower() in comum.EXT_ACEITAS
+               and not nome_no_disco(arquivo).startswith('._')]  #* '._x.ab1' e o arquivo oculto que o Mac cria ao lado do x.ab1
 
     if not aceitos:
         raise HTTPException(400, 'nenhum arquivo .ab1/.abi/.scf no envio')
 
     if len(aceitos) > cfg.maximo_de_arquivos:
         raise HTTPException(413, f'{len(aceitos)} arquivos; o teto é {cfg.maximo_de_arquivos}')
+
+    await conferir_conteudo(aceitos)
 
     conferir_nomes(aceitos)
 

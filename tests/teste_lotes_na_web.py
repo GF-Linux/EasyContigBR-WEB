@@ -146,13 +146,40 @@ def teste_extensao_estranha_e_ignorada_mas_o_ab1_passa(bancada, ab1):
 
 
 
-def teste_arquivo_vazio_com_extensao_certa_nao_derruba_o_servidor(bancada):
+@pytest.mark.parametrize('nome, conteudo', [('pagina.ab1', b'<html>'), ('programa.ab1', b'\x7fELF'), ('vazio.ab1', b''), ('cortado.abi', b'ABI'), ('trocado.scf', b'ABIF')])
+def teste_arquivo_que_so_tem_a_extensao_e_recusado(bancada, ab1, nome, conteudo):
 
-    #* um .ab1 de 0 byte e aceito no upload e falha na montagem; o que nao pode e a requisicao estourar
+    resposta = bancada.entrar(tolerante=True).post('/lotes', files=[('arquivos', (n, c, 'application/octet-stream')) for n, c in um_par(ab1) + [(nome, conteudo)]], data={'referencia': 'curado'})
 
-    lote_id = bancada.enviar_lote(bancada.entrar(), [('vazio.ab1', b'')])
+    assert resposta.status_code == 400 and nome in resposta.text
 
-    assert bancada.lote(lote_id).n_arquivos == 1
+    assert not any(bancada.cfg.pasta_de_lotes.glob('*')) and bancada.instalacao.lotes.reivindicar() is None
+
+
+
+
+@pytest.mark.parametrize('nome', [b'a\nb.ab1', b'a\x00b.ab1', b'a\x1b[31m.ab1'])
+def teste_nome_com_caractere_de_controle_e_recusado(bancada, nome):
+
+    #* corpo montado a mao: o cliente de teste, como o navegador, trocaria esses caracteres por %0A
+
+    corpo = (b'--X\r\nContent-Disposition: form-data; name="referencia"\r\n\r\ncurado\r\n'
+             b'--X\r\nContent-Disposition: form-data; name="arquivos"; filename="' + nome + b'"\r\n\r\nABIF\r\n--X--\r\n')
+
+    resposta = bancada.entrar(tolerante=True).post('/lotes', content=corpo, headers={'content-type': 'multipart/form-data; boundary=X'})
+
+    assert resposta.status_code == 400 and 'controle' in resposta.text
+
+
+
+
+def teste_scf_passa_inteiro_e_o_oculto_do_mac_fica_de_fora(bancada):
+
+    lote_id = bancada.enviar_lote(bancada.entrar(), [('a.SCF', b'.scf resto'), ('._a.scf', b'\0\x05\x16\x07')])
+
+    entrada, = bancada.cfg.pastas_do_lote(lote_id).entrada.iterdir()
+
+    assert entrada.name == 'a.SCF' and entrada.read_bytes() == b'.scf resto'
 
 
 

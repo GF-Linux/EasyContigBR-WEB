@@ -68,7 +68,7 @@ from easycontig_web.contas.cota_de_espaco import tamanho
 
 PASTA_DE_TEMPLATES = Path(__file__).parent.parent / 'templates'  #* este arquivo mora em web/; os templates ficam na raiz do pacote
 
-EXT_ACEITAS = {'.ab1', '.abi', '.scf'}  #* o que um lote pode conter
+EXT_ACEITAS = {'.ab1': b'ABIF', '.abi': b'ABIF', '.scf': b'.scf'}  #* o que um lote pode conter, e os 4 bytes com que cada formato comeca
 
 RECADO = 'recado'  #* chave na sessao
 
