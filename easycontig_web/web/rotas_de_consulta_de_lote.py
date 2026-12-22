@@ -50,7 +50,7 @@ O QUE MUDOU (em relacao ao original)
     com a orientacao (a busca original quebrava com FileNotFoundError e
     virava o 500 generico).
 
- 3. api_lote e api_arvore devolvem vars(Lote) / vars(PedidoDeArvore): os
+ 3. api_lote e api_arvore devolvem vars(Lote) / vars(PedidoDeArvore), sem o trabalhador: os
     mesmos campos que as linhas do SQLite tinham (o resumo da arvore ja vem
     como lista, nao como texto JSON).
 
@@ -256,12 +256,21 @@ def pagina_amostra(request: Request, lote_id: str, chave: str):
 
 
 
+def estado(registro):
+
+    #* o lote ou o pedido de arvore em JSON, sem o campo que so interessa a fila
+
+    return {campo: valor for campo, valor in vars(registro).items() if campo != 'trabalhador'}
+
+
+
+
 @router.get('/api/lotes/{lote_id}')
 def api_lote(request: Request, lote_id: str):
 
     instalacao = comum.instalacao_de(request)
 
-    return JSONResponse(vars(instalacao.lote_do_usuario(lote_id, comum.exigir(request))))
+    return JSONResponse(estado(instalacao.lote_do_usuario(lote_id, comum.exigir(request))))
 
 
 
@@ -338,7 +347,7 @@ def api_arvore(request: Request, lote_id: str):
 
     instalacao = comum.instalacao_de(request)
 
-    return JSONResponse(vars(pedido_do_usuario(instalacao, lote_id, comum.exigir(request))))
+    return JSONResponse(estado(pedido_do_usuario(instalacao, lote_id, comum.exigir(request))))
 
 
 
