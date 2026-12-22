@@ -18,9 +18,13 @@ O QUE SE PROTEGE
   5. /sair e POST: como GET, um <img src=/sair> em pagina alheia derrubava a sessao de quem a abrisse.
 """
 
+import base64
 import io
+import json
+import sqlite3
 import urllib.error
 
+import itsdangerous
 import pytest
 from fastapi import HTTPException
 
@@ -532,6 +536,53 @@ def teste_sair_encerra_aquela_sessao_e_so_ela(bancada):
     cliente.post('/entrar', data={'email': EMAIL})
 
     assert cliente.get('/').status_code == 200, 'quem saiu tem de poder entrar de novo'
+
+
+
+
+def teste_entrar_por_cima_encerra_a_sessao_anterior(bancada):
+
+    cliente, copia = bancada.entrar(), bancada.cliente()
+
+    copia.cookies.set('session', cliente.cookies['session'])
+
+    assert copia.get('/').status_code == 200
+
+    cliente.post('/entrar', data={'email': 'outra@ufrrj.br'})
+
+    assert cliente.get('/').status_code == 200 and copia.get('/').status_code == 303
+
+
+
+
+def teste_cookie_sem_numero_de_sessao_pede_para_entrar(bancada):
+
+    cliente = bancada.cliente()
+
+    conteudo = base64.b64encode(json.dumps({'usuario': {'email': EMAIL, 'nome': 'x'}}).encode())
+
+    cliente.cookies.set('session', itsdangerous.TimestampSigner(bancada.instalacao.chave_da_sessao).sign(conteudo).decode())
+
+    assert cliente.get('/').status_code == 303 and cliente.post('/lotes').status_code == 401
+
+
+
+
+@pytest.mark.parametrize('metodo', ['encerrar', 'encerrada'])  #* o banco nao grava; o banco nem responde
+def teste_com_o_banco_falhando_da_para_sair(bancada, monkeypatch, metodo):
+
+    cliente = bancada.entrar()
+
+    def falha(numero):
+        raise sqlite3.OperationalError('database or disk is full')
+
+    with monkeypatch.context() as troca:
+
+        troca.setattr(bancada.instalacao.sessoes_encerradas, metodo, falha)
+
+        assert cliente.post('/sair', headers={'accept': 'text/html'}).headers['location'] == '/entrar?saiu=1'
+
+    assert cliente.get('/').status_code == 303, 'o banco voltou e a pessoa continuava dentro'
 
 
 

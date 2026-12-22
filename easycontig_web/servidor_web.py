@@ -246,6 +246,9 @@ async def limite_de_leitura(request, call_next):
 
         if caminho not in POST_SEM_SESSAO and not tem_sessao(request):
 
+            if caminho == '/sair':
+                autenticacao.sair_da_sessao(request.session)  #! tem_sessao tambem e False quando o banco nao responde: o cookie sai assim mesmo
+
             if comum.quer_html(request):
 
                 #! sem ?proximo: o caminho de um POST (/lotes/x/apagar) aberto por GET, depois do login, daria um 405 cru.
