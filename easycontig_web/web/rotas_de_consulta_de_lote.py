@@ -278,7 +278,11 @@ def pedir_arvore(request: Request, lote_id: str):
     if lote.status != PRONTO:
         raise HTTPException(409, 'a árvore só pode ser montada depois que a corrida terminar')
 
-    instalacao.arvores.novo_pedido(lote_id, u.email)
+    try:
+        instalacao.arvores.novo_pedido(lote_id, u.email)
+
+    except fila_de_arvores.MuitasArvores as erro:
+        raise HTTPException(409, str(erro))
 
     return RedirectResponse(f'/lotes/{lote_id}/arvore', status_code=303)
 
