@@ -31,6 +31,7 @@ from easycontig_web.contas import cota_de_espaco, limite_de_requisicoes
 from easycontig_web.contas.cota_de_espaco import Cotas, bytes_da_pasta, tamanho
 from easycontig_web.contas.limite_de_requisicoes import Limitador, Regra, RequisicaoDeMentira, duracao, ip_de_origem, proxies_confiaveis
 from easycontig_web.dados.banco_sqlite import BancoSqlite
+from easycontig_web.processamento.fila_de_arvores import FilaDeArvores
 from easycontig_web.processamento.fila_de_lotes import FALHOU, NA_FILA, PRONTO, RECEBENDO, RODANDO, CotaDeBytesEstourada, FilaDeLotes
 
 
@@ -63,7 +64,9 @@ class Conta:
 
         self.pasta.mkdir()
 
-        self.cotas = Cotas(self.lotes, estante or EstanteVazia(), self.pasta, **tetos)
+        self.arvores = FilaDeArvores(self.banco)
+
+        self.cotas = Cotas(self.lotes, self.arvores, estante or EstanteVazia(), self.pasta, **tetos)
 
 
     def lote(self, dono='a@ufrrj.br', status=NA_FILA, bytes=0):
@@ -269,7 +272,7 @@ def teste_tetos_vem_do_ambiente_e_caem_no_padrao_quando_ilegiveis(ambiente):
 
     assert cota_de_espaco.teto_bancos_conta() == 3
 
-    assert Cotas(None, EstanteVazia(), '/nao/importa').max_bancos == 3, 'a Cotas sem teto explicito le o ambiente'
+    assert Cotas(None, None, EstanteVazia(), '/nao/importa').max_bancos == 3, 'a Cotas sem teto explicito le o ambiente'
 
 
 
@@ -338,6 +341,34 @@ def teste_lote_que_termina_passa_a_ser_lembrado(conta):
     conta.situacao()
 
     assert lote_id in conta.cotas.medidos
+
+
+
+
+def teste_a_arvore_montada_depois_entra_na_medida(conta):
+
+    lote_id = conta.lote(status=PRONTO, bytes=5000)
+
+    assert conta.situacao().bytes_usados == 5000
+
+    for ordem, desfecho in enumerate((conta.arvores.concluir, conta.arvores.falhar)):
+
+        pedido = conta.arvores.novo_pedido(lote_id, 'a@ufrrj.br')
+
+        conta.arvores.reivindicar('t')
+
+        pasta = conta.pasta / lote_id / 'arvore' / f'm{ordem}'
+
+        pasta.mkdir(parents=True)
+
+        (pasta / 'cadeia.t').write_bytes(b'x' * 7000)
+
+        assert desfecho(pedido, [] if ordem == 0 else 'erro qualquer', 't')
+
+        with conta.banco.conectar() as con:  #* o relogio do banco e em segundos; aqui as duas terminariam no mesmo
+            con.execute('UPDATE arvores SET terminado_em=? WHERE id=?', (f'2026-12-2{ordem}T00:00:00+00:00', pedido))
+
+        assert conta.situacao().bytes_usados == 5000 + 7000 * (ordem + 1)
 
 
 

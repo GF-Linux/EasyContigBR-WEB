@@ -205,6 +205,14 @@ class FilaDeArvores(fila.Fila):
         return self.registro(linha) if linha else None
 
 
+    def ultimo_fim_por_lote(self, dono):
+
+        #* lote_id -> quando terminou a arvore mais recente dele; e assim que a cota sabe que a pasta do lote mudou de tamanho
+
+        with self.banco.conectar() as con:
+            return dict(con.execute('SELECT lote_id, MAX(terminado_em) FROM arvores WHERE dono=? AND terminado_em IS NOT NULL GROUP BY lote_id', (dono,)).fetchall())
+
+
     def etapa(self, pedido_id, texto, trabalhador=''):
 
         #* em que marcador o MCMC esta agora; True se eu ainda era o dono
