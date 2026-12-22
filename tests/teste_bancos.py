@@ -1029,6 +1029,21 @@ def teste_sem_vaga_pesada_o_envio_recusa_em_vez_de_esperar(bancada, monkeypatch)
 
 
 
+def teste_a_rota_conta_a_vaga_na_conta_de_quem_pediu(montar, monkeypatch):
+
+    bancada = montar(MAX_PESADAS='2')
+
+    monkeypatch.setattr(bancada.instalacao.estante, 'montar_do_usuario', lambda id, fasta_texto: None)
+
+    with bancada.instalacao.vaga_pesada(EMAIL):
+
+        assert enviar_banco(bancada.entrar()).status_code == 503
+
+        assert enviar_banco(bancada.entrar(OUTRO_EMAIL)).status_code == 303
+
+
+
+
 def teste_a_pagina_nao_imprime_texto_que_veio_na_url(bancada):
 
     #* o padrao antigo era /bancos?erro=<texto> e {{ erro }} direto do parametro: a frase de qualquer link saia na caixa de erro do site
