@@ -118,6 +118,9 @@ INTERVALO_RECUPERACAO = PULSO_VELHO  #* segundos entre duas buscas por trabalho 
 
 OCIOSO = 0.25  #* segundos de espera quando as duas filas estao vazias
 
+TEMPO_MAXIMO_DO_LOTE = 900.0  #* segundos. medido em producao: 192 arquivos em 24 s
+#! shortcut: conferido entre uma amostra e outra, entao a amostra em curso ainda termina; matar no meio pede o prazo dentro do nucleo
+
 PAUSA_APOS_ERRO = 2.0  #* segundos de espera depois de um erro no proprio laco (banco fora do ar), para nao encher o log
 
 
@@ -235,6 +238,10 @@ class Trabalhador:
         inicio = time.perf_counter()
 
         def avisar(feito, total, etapa):
+
+            if feito < total and time.perf_counter() - inicio > TEMPO_MAXIMO_DO_LOTE:
+                raise TimeoutError(f'a corrida passou de {TEMPO_MAXIMO_DO_LOTE / 60:.0f} minutos e foi interrompida com {feito} de {total} '
+                                   'amostras montadas; confira os arquivos ou envie em partes menores')
 
             self.lotes.progresso(lote.id, feito, total, etapa or '', self.eu)
 
