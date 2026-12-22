@@ -513,6 +513,29 @@ def teste_sair_derruba_a_sessao_e_so_atende_em_post(bancada):
 
 
 
+def teste_sair_encerra_aquela_sessao_e_so_ela(bancada):
+
+    cliente, outro_computador = bancada.entrar(), bancada.entrar()
+
+    guardado = cliente.cookies['session']
+
+    cliente.post('/sair')
+
+    copia = bancada.cliente()
+
+    copia.cookies.set('session', guardado)
+
+    assert copia.get('/').status_code == 303 and copia.post('/lotes').status_code == 401
+
+    assert outro_computador.get('/').status_code == 200, 'sair num computador derrubou o outro'
+
+    cliente.post('/entrar', data={'email': EMAIL})
+
+    assert cliente.get('/').status_code == 200, 'quem saiu tem de poder entrar de novo'
+
+
+
+
 def teste_sem_google_configurado_as_rotas_do_google_nao_existem(bancada):
 
     cliente = bancada.cliente()

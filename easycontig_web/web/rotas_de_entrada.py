@@ -249,7 +249,7 @@ def sair(request: Request):
 
     #* POST, nao GET: como GET, um <img src=".../sair"> em qualquer pagina derrubava a sessao de quem a abrisse
 
-    autenticacao.sair_da_sessao(request.session)
+    comum.instalacao_de(request).sessoes_encerradas.encerrar(autenticacao.sair_da_sessao(request.session))
 
     return RedirectResponse('/entrar?saiu=1', status_code=303)
 

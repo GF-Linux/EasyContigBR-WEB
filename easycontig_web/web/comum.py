@@ -116,7 +116,14 @@ def usuario(request):
 
     u = autenticacao.usuario_da_sessao(request.session)
 
-    return u if u and autenticacao.dominio_ok(u.email, instalacao_de(request).cfg.dominio_permitido) else None
+    instalacao = instalacao_de(request)
+
+    if not u or not autenticacao.dominio_ok(u.email, instalacao.cfg.dominio_permitido):
+        return None
+
+    numero = request.session.get(autenticacao.NUMERO_CHAVE)
+
+    return u if numero and not instalacao.sessoes_encerradas.encerrada(numero) else None
 
 
 

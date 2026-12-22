@@ -99,6 +99,7 @@ from easycontig_web.dados.pedidos_entre_labs import Pedidos
 from easycontig_web.contas.perfil_do_laboratorio import Perfis
 from easycontig_web.contas.cota_de_espaco import Cotas
 from easycontig_web.contas.limite_de_requisicoes import Limitador
+from easycontig_web.contas.sessoes_encerradas import SessoesEncerradas
 from easycontig_web.processamento import executor_de_lote
 from easycontig_web.processamento.fila_de_lotes import FilaDeLotes
 from easycontig_web.processamento.fila_de_arvores import FilaDeArvores
@@ -134,6 +135,8 @@ class Instalacao:
         self.perfis = Perfis(self.banco)
 
         self.pedidos = Pedidos(self.banco)
+
+        self.sessoes_encerradas = SessoesEncerradas(self.banco)
 
         self.estante = executor_de_lote.estante_de_bancos(cfg)
 
