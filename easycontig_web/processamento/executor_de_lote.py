@@ -61,7 +61,7 @@ O QUE MUDOU DO executor_de_lote.py ORIGINAL
     blastn; agora ninguem escreve no ambiente — o nucleo le a variavel sozinho.
     estante_de_bancos(cfg) e o unico lugar da web que constroi a EstanteDeBancos
     (rotas de bancos, envio, consulta, cota, comum e arvore usam a mesma): o
-    dados/bancos_de_referencia.py da web virou o do nucleo (veja NAO-PORTADO.md).
+    dados/bancos_de_referencia.py da web virou o do nucleo (veja NAO-PORTADO.md, documento interno).
 
  3. Sem blastn o lote MONTA e cada amostra sai blast_indisponivel (busca=None
     em lote.montar_lote). E o que o original fazia por dentro do batch.py, uma

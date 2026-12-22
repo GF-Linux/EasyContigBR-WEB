@@ -36,7 +36,7 @@ O QUE MUDOU (em relacao ao original)
 
  4. A rota / nao passa mais `lotes` ao inicio.html: o template nunca leu a
     chave (a lateral usa `corridas`, da casca), e era uma consulta ao SQLite
-    por abertura de pagina a toa. Regra do sem-chamador (NAO-PORTADO.md).
+    por abertura de pagina a toa. Regra do sem-chamador (NAO-PORTADO.md, documento interno).
 
 POR QUE nao nasce classe
 
