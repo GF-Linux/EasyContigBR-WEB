@@ -104,7 +104,7 @@ class PedidoDeArvore:
 
     #* uma linha da tabela arvores, com nome em cada campo e o resumo ja decodificado. nao fala com o banco
 
-    def __init__(self, id, lote_id, dono, status, etapa, erro, resumo, trabalhador, criado_em, iniciado_em, terminado_em):
+    def __init__(self, id, lote_id, dono, status, etapa, erro, resumo, trabalhador, criado_em, iniciado_em, terminado_em, tentativas=0):
 
         self.id = id  #* secrets.token_urlsafe(9)
 
@@ -127,6 +127,8 @@ class PedidoDeArvore:
         self.iniciado_em = iniciado_em  #* ISO UTC ou None
 
         self.terminado_em = terminado_em  #* ISO UTC ou None
+
+        self.tentativas = tentativas  #* quantas vezes um trabalhador o pegou
 
 
     @property

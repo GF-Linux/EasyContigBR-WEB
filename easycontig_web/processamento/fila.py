@@ -24,6 +24,7 @@ COMO FUNCIONA — a vida de um registro em qualquer fila
        |
        '---- reenfileirar_orfaos(eu): RODANDO cujo dono NAO esta pulsando volta para NA_FILA
              (dono vazio, banco anterior a migracao 3: so volta se NINGUEM esta vivo)
+             (ja foi pego MAXIMO_DE_TENTATIVAS vezes: FALHOU, com AVISO_DE_TENTATIVAS)
 
     pulso:  pulsar(eu) a cada INTERVALO_PULSO s   ->   trabalhadores_vivos() = quem pulsou ha <= PULSO_VELHO s
             fila_atendida() = o pulso mais novo tem <= PULSO_VELHO s (a tela deixa de prometer o que ninguem vai cumprir)
@@ -91,6 +92,8 @@ POR QUE NASCE CLASSE
     e_orfao) ficam funcoes.
 """
 
+import logging
+
 import sqlite3
 
 from datetime import datetime, timezone
@@ -98,6 +101,8 @@ from datetime import datetime, timezone
 from easycontig_web.dados.banco_sqlite import agora
 
 
+
+REGISTRO = logging.getLogger('easycontig.fila')
 
 NA_FILA, RODANDO, PRONTO, FALHOU = 'na_fila', 'rodando', 'pronto', 'falhou'  #* os estados que as duas filas tem; RECEBENDO e so dos lotes
 
@@ -108,6 +113,11 @@ PULSO_VELHO = 90.0  #* pulso mais velho que isto = trabalhador morto; folga larg
 TAMANHO_DA_ETAPA = 120  #* a etapa que a tela mostra enquanto roda; cortada para nao encher a tabela
 
 TAMANHO_DO_ERRO = 2000  #* idem para o erro gravado em FALHOU
+
+MAXIMO_DE_TENTATIVAS = 3  #* quantas vezes um registro pode ser pego antes de virar FALHOU; uma queda de energia ou um deploy gastam uma so
+
+AVISO_DE_TENTATIVAS = (f'o processamento foi interrompido {MAXIMO_DE_TENTATIVAS} vezes e não será repetido; '
+                       'confira os arquivos e tente de novo, ou avise quem cuida do servidor')  #* o erro gravado no registro; a pagina mostra
 
 
 
@@ -223,7 +233,7 @@ class Fila:
                 return None
 
             gravou = con.execute(
-                f'UPDATE {self.tabela} SET status=?, iniciado_em=?, trabalhador=? WHERE id=? AND status=?',
+                f'UPDATE {self.tabela} SET status=?, iniciado_em=?, trabalhador=?, tentativas=tentativas+1 WHERE id=? AND status=?',
                 (RODANDO, agora(), trabalhador, linha['id'], NA_FILA)).rowcount
 
             if gravou != 1:
@@ -310,6 +320,7 @@ class Fila:
         #* devolve a NA_FILA os registros deixados em RODANDO por um trabalhador que morreu (queda, OOM, deploy).
         #* chamado quando o trabalhador sobe e de tempos em tempos. so volta o registro cujo dono NAO esta pulsando: o `docker compose`
         #* sobe duas replicas, e reenfileirar o que o irmao esta montando agora poe os dois escrevendo na mesma pasta.
+        #* quem ja foi pego MAXIMO_DE_TENTATIVAS vezes vira FALHOU. devolve quantos VOLTARAM.
         #* ler e gravar na MESMA transacao de escrita: dois trabalhadores subindo juntos leriam a mesma lista de orfaos.
         #! o pulso tambem, e sem engolir erro: lido antes, quem nascesse e pegasse um lote nesse meio tempo pareceria morto;
         #! e uma leitura que falha valia "ninguem vivo", o que devolveria a fila tudo o que esta sendo montado agora
@@ -326,6 +337,13 @@ class Fila:
                 return 0
 
             marcas = ','.join('?' * len(orfaos))
+
+            esgotados = con.execute(
+                f"UPDATE {self.tabela} SET status=?, terminado_em=?, erro=?, etapa='' WHERE id IN ({marcas}) AND status=? AND tentativas>=?",
+                (FALHOU, agora(), AVISO_DE_TENTATIVAS, *orfaos, RODANDO, MAXIMO_DE_TENTATIVAS)).rowcount
+
+            if esgotados:
+                REGISTRO.warning('%s: %d registro(s) falharam depois de %d tentativas', self.tabela, esgotados, MAXIMO_DE_TENTATIVAS)
 
             return con.execute(
                 f"UPDATE {self.tabela} SET status=?, etapa='', trabalhador='' WHERE id IN ({marcas}) AND status=?",
