@@ -163,6 +163,8 @@ def teste_nome_que_parece_formula_sai_como_texto_no_csv():
 
     assert [(linha[0], linha[5]) for linha in linhas] == [("'=1+1", "'@SOMA(A1)"), ('am-1', 'Babesia vogeli')]
 
+    assert [executor_de_lote.como_texto(texto) for texto in ('x;=1+1;', 'x;"=1+1', 'a\n=1', 'a;b=c; d', '')] == ["x;'=1+1;", "x;'\"=1+1", "a\n'=1", 'a;b=c; d', '']
+
 
 
 

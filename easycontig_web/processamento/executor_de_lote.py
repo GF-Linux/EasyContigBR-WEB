@@ -97,6 +97,8 @@ import html
 
 import io
 
+import re
+
 import bancos_de_referencia
 
 import ferramentas
@@ -228,9 +230,10 @@ def documento_html(relatorio):
 
 def como_texto(valor):
 
-    #* nome vindo de arquivo que comece como formula ganha um apostrofo: a planilha mostra o texto em vez de calcular
+    #* nome vindo de arquivo que comece como formula ganha um apostrofo: a planilha mostra o texto em vez de calcular.
+    #! depois de ';' e de quebra de linha tambem: o Excel em portugues separa por ';', e ali comeca outra celula
 
-    return f"'{valor}" if valor[:1] in ('=', '+', '-', '@', '\t', '\r') else valor
+    return re.sub(r'(^|[;\r\n])(?=[\s"]*[=+\-@]|[\t\r])', r"\1'", valor)
 
 
 
