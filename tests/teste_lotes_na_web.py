@@ -156,6 +156,15 @@ def teste_arquivo_vazio_com_extensao_certa_nao_derruba_o_servidor(bancada):
 
 
 
+def teste_nome_da_corrida_e_cortado(bancada, ab1):
+
+    lote_id = bancada.enviar_lote(bancada.entrar(), um_par(ab1), nome='n' * 5000)
+
+    assert bancada.lote(lote_id).nome == 'n' * 120
+
+
+
+
 def teste_teto_de_arquivos_por_lote(montar, ab1):
 
     bancada = montar(MAX_ARQUIVOS='1')
