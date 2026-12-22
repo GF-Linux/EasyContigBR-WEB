@@ -1161,7 +1161,7 @@ def teste_toda_biblioteca_que_o_codigo_importa_esta_nas_dependencias():
 
     declaradas = {re.split(r'[\[<>=!~ ]', dependencia)[0].lower() for dependencia in pyproject['project']['dependencies']}
 
-    distribuicao = {'bio': 'biopython', 'starlette': 'fastapi', 'multipart': 'python-multipart'}  #* import que nao tem o nome da distribuicao (o starlette vem junto do fastapi)
+    distribuicao = {'bio': 'biopython', 'starlette': 'fastapi', 'multipart': 'python-multipart', 'pil': 'pillow'}  #* import que nao tem o nome da distribuicao (o starlette vem junto do fastapi)
 
     arquivos = list((RAIZ / 'easycontig_web').rglob('*.py')) + [RAIZ / f'{modulo}.py' for modulo in pyproject['tool']['setuptools']['py-modules']]
 
