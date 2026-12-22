@@ -320,7 +320,7 @@ def pagina_arvore(request: Request, lote_id: str):
         'lote': lote,
         'pedido': pedido,
         'grupos': grupos,
-        'avisos_de_fora': [executor_de_arvore.aviso_dos_que_ficaram_fora(amostras) for amostras in fora.values()],
+        'avisos_de_fora': [aviso for motivos in fora.values() for aviso in executor_de_arvore.avisos_dos_que_ficaram_fora(motivos)],
         'resumo': pedido.resumo if pedido else [],
         'recarregar': bool(pedido and pedido.ativo),
         'fila_atendida': instalacao.arvores.fila_atendida() if pedido and pedido.status == fila_de_arvores.NA_FILA else True,

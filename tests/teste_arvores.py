@@ -1295,14 +1295,23 @@ def teste_a_tela_explica_por_que_nao_ha_botao(bancada):
 
 
 
-def teste_sequencia_longa_demais_recusa_o_marcador_e_diz_qual(cfg, trabalho):
+def teste_so_a_sequencia_longa_demais_fica_de_fora_e_a_tela_diz_qual(bancada):
 
-    for indice in range(4):
-        (trabalho / f'am{indice}_18S.fa').write_text('>c\n' + 'ACGT' * (1251 if indice == 2 else 300) + '\n')
+    cliente = bancada.entrar()
 
-    (grupo,), _ = executor_de_arvore.grupos_do_lote(cfg, 'L1')
+    lote_id = lote_pronto(bancada)
 
-    assert not grupo.montavel and 'am2_18S' in grupo.recusado and 'am1_18S' not in grupo.recusado
+    trabalho = bancada.cfg.pastas_do_lote(lote_id).trabalho
+
+    nomes = semear(trabalho, '18S', 5)
+
+    (trabalho / f'{nomes[0]}.cons.fa').write_text('>c\n' + 'ACGT' * 1251 + '\n')
+
+    pagina = cliente.get(f'/lotes/{lote_id}/arvore').text
+
+    assert 'Montar árvore' in pagina and '(4 amostras)' in pagina
+
+    assert f'1 amostra(s) de fora: {nomes[0]}. A sequência passa de 5000 bases' in pagina
 
 
 

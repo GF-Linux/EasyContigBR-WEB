@@ -137,6 +137,10 @@ DESCONHECIDO = 'desconhecido'  #* o marcador de quem nao tem gene no nome nem ba
 
 BASES_NA_ARVORE = 5000  #* por sequencia. a maior de producao tem 1481; com 200 de 5000 o alinhamento leva 22 s e 0,5 GB (medido)
 
+NAO_E_PAR = 'As duas leituras não formam par F/R pelo DNA, e o contig pode misturar amostras diferentes'
+
+LONGA_DEMAIS = f'A sequência passa de {BASES_NA_ARVORE} bases, longa demais para esta árvore'
+
 PROBABILIDADE_MINIMA = 0.90  #! so rotula o ramo que o MrBayes sustentou: encher a figura de 0,51 daria ao olho estrutura onde o metodo diz que nao ha
 
 FRONTEIRA = r'(?<![A-Za-z0-9]){}(?![A-Za-z0-9])'  #! '_16S_' e marcador; 'CAP16Sul' nao e. sem a fronteira, um nome de poco viraria grupo fantasma
@@ -266,8 +270,8 @@ def consensos_do_lote(cfg, lote_id, referencia=''):
 
 def grupos_do_lote(cfg, lote_id, referencia=''):
 
-    #* (grupos, fora): os grupos por marcador, e {marcador: [amostras]} que ficam FORA porque as duas leituras nao sao par pelo DNA.
-    #! o contig dessas pode juntar dois animais: entraria na arvore como um taxon que nao existe
+    #* (grupos, fora): os grupos por marcador, e {marcador: {motivo: [amostras]}} das que ficam FORA: NAO_E_PAR ou LONGA_DEMAIS.
+    #! o contig das que nao sao par pode juntar dois animais: entraria na arvore como um taxon que nao existe
 
     nao_pares = {amostra for amostra, fatos in fatos_do_lote(cfg, lote_id).items() if fatos.par_pelo_dna is False}
 
@@ -275,30 +279,24 @@ def grupos_do_lote(cfg, lote_id, referencia=''):
 
     for consenso in consensos_do_lote(cfg, lote_id, referencia):
 
-        if consenso.nome in nao_pares:
-            fora.setdefault(consenso.marcador, []).append(consenso.nome)
+        motivo = NAO_E_PAR if consenso.nome in nao_pares else LONGA_DEMAIS if len(consenso.sequencia) > BASES_NA_ARVORE else ''
+
+        if motivo:
+            fora.setdefault(consenso.marcador, {}).setdefault(motivo, []).append(consenso.nome)
 
         else:
             dentro.append(consenso)
 
-    grupos = filogenia.agrupar_por_marcador(dentro)
-
-    for grupo in grupos:
-
-        longas = [consenso.nome for consenso in grupo.membros if len(consenso.sequencia) > BASES_NA_ARVORE]
-
-        if longas and not grupo.recusado:
-            grupo.recusado = f'{", ".join(longas)}: sequência com mais de {BASES_NA_ARVORE} bases, longa demais para esta árvore'
-
-    return grupos, fora
+    return filogenia.agrupar_por_marcador(dentro), fora
 
 
 
 
-def aviso_dos_que_ficaram_fora(amostras):
+def avisos_dos_que_ficaram_fora(motivos):
 
-    return (f'{len(amostras)} amostra(s) de fora: {", ".join(amostras)}. As duas leituras não formam par F/R pelo DNA, '
-            'e o contig pode misturar amostras diferentes')
+    #* uma frase por motivo; `motivos` e o {motivo: [amostras]} de um marcador
+
+    return [f'{len(amostras)} amostra(s) de fora: {", ".join(amostras)}. {motivo}' for motivo, amostras in motivos.items()]
 
 
 
@@ -429,12 +427,12 @@ def executar(cfg, lote_id, referencia='', geracoes=filogenia.GERACOES, etapa=Non
     pastas.arvore.mkdir(parents=True, exist_ok=True)
 
 
-    resumo = [{'marcador': marcador, 'n': 0, 'recusado': aviso_dos_que_ficaram_fora(amostras)}
-              for marcador, amostras in fora.items() if marcador not in {grupo.marcador for grupo in grupos}]
+    resumo = [{'marcador': marcador, 'n': 0, 'recusado': '. '.join(avisos_dos_que_ficaram_fora(motivos))}
+              for marcador, motivos in fora.items() if marcador not in {grupo.marcador for grupo in grupos}]
 
     for grupo in grupos:
 
-        avisos = [aviso_dos_que_ficaram_fora(fora[grupo.marcador])] if grupo.marcador in fora else []
+        avisos = avisos_dos_que_ficaram_fora(fora.get(grupo.marcador, {}))
 
         if etapa:
             etapa(f'{grupo.marcador} ({len(grupo.membros)} amostras)')
