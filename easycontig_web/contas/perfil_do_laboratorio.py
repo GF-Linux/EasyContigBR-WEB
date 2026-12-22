@@ -29,7 +29,7 @@ COMO FUNCIONA — a vida de um perfil
                              |     links: limpar_links -> so http/https, `https://` para quem digitou so o host, ate 8
                              v
     pagina --> pegar(email) -> Perfil (perfil.nome, perfil.especies, perfil.links[0].icone ...)
-               sem linha? Perfil com os padroes (nome = local-part do e-mail): perfil vazio e estado normal, nao erro
+               sem linha? Perfil vazio: perfil vazio e estado normal, nao erro
 
     /labs/{chave}/pedido --> email_da_chave(chave)   (chave vazia nao casa com ninguem)
     /labs/foto/{arquivo} --> foto_registrada(arquivo) (so sai o que esta na coluna foto de alguem)
@@ -439,13 +439,13 @@ class Perfis:
 
     def pegar(self, email):
 
-        #* o perfil da conta. sem linha, os padroes (nome = local-part do e-mail): perfil vazio e estado normal, nao erro
+        #* o perfil da conta. sem linha, tudo vazio: perfil vazio e estado normal, nao erro
 
         with self.banco.conectar() as con:
             linha = con.execute('SELECT * FROM perfis WHERE email=?', (email,)).fetchone()
 
         if not linha:
-            return Perfil(email, nome=email.split('@')[0])
+            return Perfil(email)
 
         return Perfil(**dict(linha))
 
@@ -536,13 +536,13 @@ class Perfis:
 
     def listar(self, eu=''):
 
-        #* o diretorio: todo mundo que tem linha em perfis (entrou no site ao menos uma vez), por nome e e-mail sem caixa,
-        #* para nao depender da ordem de cadastro. so o que e DECLARACAO do dono; nada que veio das corridas
+        #* o diretorio: todo mundo que tem linha em perfis (entrou no site ao menos uma vez), por nome sem caixa e, no
+        #* empate, pela chave publica: a ordem nao depende do cadastro nem do que a pagina nao mostra. so o que e DECLARACAO do dono; nada que veio das corridas
         #! o e-mail de terceiro NAO sai daqui: quem chama passa o proprio em `eu` e recebe perfil.eu por perfil; nos outros
         #! o email fica '' — a tela marca "voce" sem carregar a lista de enderecos de todo mundo
 
         with self.banco.conectar() as con:
-            linhas = con.execute('SELECT * FROM perfis ORDER BY nome COLLATE NOCASE, email COLLATE NOCASE').fetchall()
+            linhas = con.execute('SELECT * FROM perfis ORDER BY nome COLLATE NOCASE, chave').fetchall()
 
         saida = []
 
