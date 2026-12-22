@@ -515,7 +515,20 @@ def teste_arquivo_que_nao_e_imagem_e_foto_gigante_sao_recusados(bancada, monkeyp
 
     assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.png', b'nada', 'image/png')}).status_code == 400
 
-    monkeypatch.setattr(rotas_de_perfil, 'PIXELS_DA_FOTO', 100)
+    exif = b'Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\xff\xff\x01\0\0\0\x06\0\0\0'  #* cortado: falta o fim da lista
+
+    assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.jpg', imagem('JPEG', exif=exif), 'image/jpeg')}).status_code in (303, 400)
+
+    for foto in bancada.cfg.pasta_de_fotos.glob('*'):
+        foto.unlink()
+
+    monkeypatch.setattr(rotas_de_perfil, 'refazer_foto', lambda dados, extensao: {}['chave que falta'])
+
+    assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.png', PNG, 'image/png')}).status_code == 400
+
+    monkeypatch.undo()
+
+    monkeypatch.setitem(rotas_de_perfil.PIXELS_DA_FOTO, 'PNG', 100)
 
     assert cliente.post('/perfil', data={'nome': 'A'}, files={'foto': ('x.png', PNG, 'image/png')}).status_code == 400
 

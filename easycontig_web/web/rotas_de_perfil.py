@@ -38,6 +38,7 @@ POR QUE nao nasce classe
 
 import io
 import secrets
+import threading
 from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -57,7 +58,9 @@ TETO_DA_FOTO = 2 * 1024 * 1024  #* bytes
 
 LADO_DA_FOTO = 512  #* pixels do maior lado; a pagina mostra 96
 
-PIXELS_DA_FOTO = 50_000_000  #* o tamanho declarado, conferido antes de abrir a imagem: 2 MB comprimidos podem virar gigabytes
+PIXELS_DA_FOTO = {'JPEG': 50_000_000, 'PNG': 16_000_000, 'WEBP': 16_000_000}  #* o tamanho declarado, conferido antes de abrir: 2 MB comprimidos viram centenas de MB. o JPEG ja abre reduzido
+
+UMA_FOTO_POR_VEZ = threading.Lock()  #* uma foto no limite de pixels ocupa ~300 MB enquanto e reduzida; varias juntas derrubariam o conteiner
 
 LOTES_NO_PERFIL = 500  #* quantas corridas a pagina de perfil enxerga para o resumo
 
@@ -131,14 +134,17 @@ def refazer_foto(dados, extensao):
 
     formato = Image.registered_extensions()[extensao]
 
-    with Image.open(io.BytesIO(dados), formats=['PNG', 'JPEG', 'WEBP']) as original:
+    with UMA_FOTO_POR_VEZ, Image.open(io.BytesIO(dados), formats=['PNG', 'JPEG', 'WEBP']) as original:
 
-        if original.width * original.height > PIXELS_DA_FOTO:
+        if original.width * original.height > PIXELS_DA_FOTO[original.format]:
             raise ValueError('imagem grande demais')
+
+        if original.mode not in ('1', 'P'):  #* reduzir antes de copiar: um JPEG assim nem chega a abrir inteiro. as de paleta perderiam as cores
+            original.thumbnail((LADO_DA_FOTO, LADO_DA_FOTO))
 
         foto = ImageOps.exif_transpose(original).convert('RGB' if formato == 'JPEG' else 'RGBA')  #* a posicao certa do celular mora nos metadados: aplicar antes de descarta-los
 
-    foto.thumbnail((LADO_DA_FOTO, LADO_DA_FOTO))
+        foto.thumbnail((LADO_DA_FOTO, LADO_DA_FOTO))
 
     foto.info.clear()
 
@@ -171,7 +177,7 @@ async def guardar_foto(instalacao, email, foto):
     try:
         dados = await run_in_threadpool(refazer_foto, dados, extensao)
 
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):  #* o Pillow usa os quatro para arquivo que nao e a imagem que diz ser
+    except Exception:  #* arquivo adulterado faz o Pillow levantar de tudo (struct.error, TypeError...); para quem enviou a resposta e uma so
         raise HTTPException(400, 'não consegui abrir essa foto; tente outra, em .png, .jpg ou .webp')
 
     pasta = instalacao.cfg.pasta_de_fotos
