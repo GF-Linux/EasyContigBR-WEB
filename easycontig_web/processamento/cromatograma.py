@@ -151,7 +151,7 @@ def remontar(cfg, lote_id, fatos):
     #* a Montagem da amostra de novo, a partir do que ficou em disco; None quando nao da (e a causa vai para o log).
     #! None e resposta, nao erro: a tela mostra os numeros e diz que nao ha traco
 
-    if fatos is None:
+    if fatos is None or fatos.erro:  #* a montagem ja falhou no lote: repetir aqui e gastar tempo para falhar de novo
         return None
 
 

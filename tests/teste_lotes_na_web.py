@@ -473,6 +473,32 @@ def teste_a_amostra_sem_par_diz_o_que_faltou_e_nao_oferece_o_que_nao_funciona(ba
 
 
 
+def teste_amostra_que_falhou_no_lote_nao_e_montada_de_novo_pelo_site(bancada, ab1, monkeypatch):
+
+    from easycontig_web.processamento import executor_de_lote
+    from relatorio import FatosDaAmostra, FatosDaLeitura, RelatorioDoLote
+
+    fatos = FatosDaAmostra('amostra12')
+
+    fatos.leituras, fatos.erro = [FatosDaLeitura(nome.removesuffix('.ab1')) for nome, _ in um_par(ab1)], 'ErroDoTracy: tracy consensus passou de 300 s e foi derrubado'
+
+    cliente = bancada.entrar()
+
+    lote_id = bancada.enviar_lote(cliente, um_par(ab1))
+
+    bancada.concluir(lote_id, relatorio=RelatorioDoLote(amostras=[fatos]))
+
+    chamadas = []
+
+    monkeypatch.setattr(executor_de_lote, 'motor_do_tracy', lambda: chamadas.append(1))
+
+    resposta = cliente.get(f'/api/lotes/{lote_id}/amostras/amostra12/traco')
+
+    assert resposta.status_code == 200 and resposta.json()['disponivel'] is False and chamadas == []
+
+
+
+
 def teste_a_amostra_montada_avisa_que_a_correcao_so_sai_no_fasta(bancada, ab1):
 
     cliente = bancada.entrar()
