@@ -237,7 +237,11 @@ def consensos_do_lote(cfg, lote_id, referencia=''):
 
     reserva = reserva_do_lote(cfg, referencia)
 
-    achados = {amostra: fatos.marcador for amostra, fatos in fatos_do_lote(cfg, lote_id).items() if fatos.marcador}
+    do_lote = fatos_do_lote(cfg, lote_id)
+
+    achados = {amostra: fatos.marcador for amostra, fatos in do_lote.items() if fatos.marcador}
+
+    falharam = {amostra for amostra, fatos in do_lote.items() if fatos.erro}  #* a montagem que parou no meio pode ter deixado um .fa em trabalho/
 
 
     por_amostra = {}
@@ -258,7 +262,7 @@ def consensos_do_lote(cfg, lote_id, referencia=''):
 
     for amostra, arquivo in sorted(por_amostra.items()):
 
-        sequencia = primeira_sequencia(arquivo)
+        sequencia = '' if amostra in falharam else primeira_sequencia(arquivo)
 
         if sequencia:
             consensos.append(filogenia.Consenso(amostra, sequencia, marcador_da_amostra(amostra, achados.get(amostra) or reserva)))

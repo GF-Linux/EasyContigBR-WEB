@@ -1276,6 +1276,22 @@ def teste_o_que_nao_e_par_pelo_dna_fica_fora_da_arvore_e_a_tela_diz(cfg, trabalh
 
 
 
+def teste_amostra_que_nao_montou_fica_fora_da_arvore(cfg, trabalho):
+
+    #* a montagem que parou no meio pode deixar o .fa em trabalho/
+
+    from relatorio import RelatorioDoLote, amostra_que_falhou
+
+    for nome in ('am01', 'am02'):
+        (trabalho / f'{nome}.fa').write_text('>Consensus\nACGTACGT\n')
+
+    cfg.pastas_do_lote('L1').relatorio_json.write_text(RelatorioDoLote(amostras=[amostra_que_falhou('am02', 'parou')]).para_json())
+
+    assert [c.nome for c in consensos_do_lote(cfg, 'L1')] == ['am01']
+
+
+
+
 def teste_a_tela_explica_por_que_nao_ha_botao(bancada):
 
     #* antes do pedido: quem ficou de fora pelo DNA e dito, e corrida em curso nao vira "nao tem amostras"
