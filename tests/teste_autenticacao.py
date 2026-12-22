@@ -577,6 +577,23 @@ def teste_a_volta_do_google_entra_no_teto_de_login(montar, monkeypatch):
 
 
 
+def teste_uma_turma_no_mesmo_endereco_entra_ate_o_teto(montar, monkeypatch):
+
+    #* todos clicam juntos: as idas nao podem gastar o teto das voltas
+
+    bancada = montar(AUTH='google', GOOGLE_CLIENT_ID=CLIENT_ID_BOM, GOOGLE_CLIENT_SECRET='GOCSPX-x', LIM_LOGIN='5')
+
+    monkeypatch.setattr(autenticacao, 'provedor_google', lambda: GoogleDeMentira(Usuario('gustavo@ufrrj.br')))
+
+    turma = [bancada.cliente() for _ in range(5)]
+
+    assert [cliente.get('/auth/google').status_code for cliente in turma] == [303] * 5
+
+    assert [cliente.get('/auth/google/volta?code=cod&state=x').status_code for cliente in turma] == [303] * 5
+
+
+
+
 def teste_a_volta_do_google_fora_do_dominio_nao_entra(montar, monkeypatch):
 
     bancada = montar(AUTH='google', GOOGLE_CLIENT_ID=CLIENT_ID_BOM, GOOGLE_CLIENT_SECRET='GOCSPX-x', DOMINIO='ufrrj.br')

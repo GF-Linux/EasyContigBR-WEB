@@ -251,9 +251,10 @@ class Limitador:
         return 'ip:' + rede_de(ip_de_origem(request, self.proxies))
 
 
-    def conferir(self, nome, request, quem=None, agora=None):
+    def conferir(self, nome, request, quem=None, agora=None, conta=''):
 
         #* levanta HTTPException 429 se estourou; silencioso quando cabe. Regra desconhecida ou desligada (0) passa direto
+        #* `conta` separa a contagem de uma acao que usa o mesmo teto de outra: a volta do Google nao disputa com a ida
         #* `agora` so os testes passam, para andar o relogio sem esperar
 
         regra = self.regras.get(nome)
@@ -263,7 +264,7 @@ class Limitador:
 
         agora = time.monotonic() if agora is None else agora
 
-        balde = (nome, self.identidade(request, quem))
+        balde = (nome, conta + self.identidade(request, quem))
 
         with self.tranca:
 

@@ -158,7 +158,7 @@ def cancelar_pedido(request: Request, pedido_id: str):
 
     u = comum.exigir(request)
 
-    instalacao.limitador.conferir('pedido', request, u.email)
+    instalacao.limitador.conferir('pedido', request, u.email, conta='cancelar ')  #* quem gastou o teto pedindo ainda pode desfazer
 
     if not instalacao.pedidos.cancelar(pedido_id, u.email):
         raise HTTPException(404, 'pedido não encontrado')
