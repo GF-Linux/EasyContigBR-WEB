@@ -378,6 +378,29 @@ def teste_envios_ao_mesmo_tempo_somam_ate_o_teto(montar):
 
 
 
+def teste_servidor_ocupado_recusa_o_envio_sem_gastar_a_cota(montar, ab1):
+
+    bancada = montar(LIM_ENVIO='1')
+
+    cliente = bancada.entrar(tolerante=True)
+
+    par = [('arquivos', ('a_F.ab1', ab1['amostra12_F_BTF2.ab1'], 'application/octet-stream'))]
+
+    with bancada.instalacao.envio_em_curso('outra', 2 * bancada.instalacao.max_corpo):
+
+        for _ in range(3):
+            assert cliente.post('/lotes', files=par, data={'referencia': 'curado'}).status_code == 503
+
+    assert cliente.post('/lotes', files=par, data={'referencia': 'curado'}).status_code == 303
+
+    with bancada.instalacao.envio_em_curso('a', 0), bancada.instalacao.envio_em_curso('a', 0):
+        pass
+
+    assert bancada.instalacao.envios == {}
+
+
+
+
 def teste_login_repetido_e_barrado(montar):
 
     #* sem teto, tentar e-mail atras de e-mail e adivinhacao de graca

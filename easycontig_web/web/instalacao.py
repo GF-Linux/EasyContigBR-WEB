@@ -265,7 +265,7 @@ class Instalacao:
 
             with self.tranca_dos_envios:
 
-                self.envios[email] -= tamanho
+                self.envios[email] = self.envios.get(email, 0) - tamanho  #* get: dois envios de 0 byte dividem uma chave que o primeiro ja apagou
 
                 if not self.envios[email]:
                     del self.envios[email]

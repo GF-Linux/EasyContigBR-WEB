@@ -254,9 +254,10 @@ async def limite_de_leitura(request, call_next):
         if caminho in REGRA_DO_ENVIO:
 
             try:
-                instalacao.limitador.conferir(REGRA_DO_ENVIO[caminho], request, quem_entrou(request))
-
                 with instalacao.envio_em_curso(quem_entrou(request), int(request.headers.get('content-length') or teto_do_caminho(instalacao, caminho))):
+
+                    instalacao.limitador.conferir(REGRA_DO_ENVIO[caminho], request, quem_entrou(request))  #* depois da reserva: "servidor ocupado" nao gasta a cota de quem tentou
+
                     return await receber(request, call_next)
 
             except HTTPException as erro:
