@@ -1295,6 +1295,18 @@ def teste_a_tela_explica_por_que_nao_ha_botao(bancada):
 
 
 
+def teste_sequencia_longa_demais_recusa_o_marcador_e_diz_qual(cfg, trabalho):
+
+    for indice in range(4):
+        (trabalho / f'am{indice}_18S.fa').write_text('>c\n' + 'ACGT' * (1251 if indice == 2 else 300) + '\n')
+
+    (grupo,), _ = executor_de_arvore.grupos_do_lote(cfg, 'L1')
+
+    assert not grupo.montavel and 'am2_18S' in grupo.recusado and 'am1_18S' not in grupo.recusado
+
+
+
+
 def teste_par_nao_conferido_continua_na_arvore_e_o_blast_vale_mais_que_o_banco_do_lote(cfg, trabalho, monkeypatch):
 
     #! None nao e False: com 3 ou mais leituras o par nao e conferido, e tirar essas amostras sumiria com amostra boa

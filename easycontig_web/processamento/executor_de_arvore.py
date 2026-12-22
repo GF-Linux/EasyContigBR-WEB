@@ -135,6 +135,8 @@ SUFIXO_DE_ALINHAMENTO = '.align.fa'  #! dois registros com gaps: entrando como t
 
 DESCONHECIDO = 'desconhecido'  #* o marcador de quem nao tem gene no nome nem banco no lote: todos caem no mesmo grupo, que e honesto
 
+BASES_NA_ARVORE = 5000  #* por sequencia. a maior de producao tem 1481; com 200 de 5000 o alinhamento leva 22 s e 0,5 GB (medido)
+
 PROBABILIDADE_MINIMA = 0.90  #! so rotula o ramo que o MrBayes sustentou: encher a figura de 0,51 daria ao olho estrutura onde o metodo diz que nao ha
 
 FRONTEIRA = r'(?<![A-Za-z0-9]){}(?![A-Za-z0-9])'  #! '_16S_' e marcador; 'CAP16Sul' nao e. sem a fronteira, um nome de poco viraria grupo fantasma
@@ -279,7 +281,16 @@ def grupos_do_lote(cfg, lote_id, referencia=''):
         else:
             dentro.append(consenso)
 
-    return filogenia.agrupar_por_marcador(dentro), fora
+    grupos = filogenia.agrupar_por_marcador(dentro)
+
+    for grupo in grupos:
+
+        longas = [consenso.nome for consenso in grupo.membros if len(consenso.sequencia) > BASES_NA_ARVORE]
+
+        if longas and not grupo.recusado:
+            grupo.recusado = f'{", ".join(longas)}: sequência com mais de {BASES_NA_ARVORE} bases, longa demais para esta árvore'
+
+    return grupos, fora
 
 
 
