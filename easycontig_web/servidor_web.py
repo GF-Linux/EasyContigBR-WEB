@@ -80,6 +80,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.formparsers import MultiPartParser
 from starlette.middleware.sessions import SessionMiddleware
 
 from easycontig_web import configuracao
@@ -116,6 +117,8 @@ TEXTO_DO_ERRO_NAO_PREVISTO = ('Algo quebrou do lado do servidor, e não foi por 
 
 PAGINA_DE_SOCORRO = ('<!doctype html><html lang=pt-br><head><meta charset=utf-8><title>Erro interno</title></head><body>'
                      f'<h1>Erro interno do servidor</h1><p>{TEXTO_DO_ERRO_NAO_PREVISTO}</p></body></html>')  #* quando ate o erro.html falha
+
+MEMORIA_POR_ARQUIVO = 64 * 1024  #* o que passa disto vai para o disco durante o envio. o padrao do Starlette e 1 MB: um .ab1 nunca passa, e a corrida inteira ficava na memoria
 
 
 
@@ -430,6 +433,8 @@ def criar_app(instalacao=None):
     app.add_middleware(GZipMiddleware, minimum_size=GZIP_A_PARTIR_DE)
 
     app.middleware('http')(limite_de_leitura)
+
+    MultiPartParser.spool_max_size = MEMORIA_POR_ARQUIVO
 
     app.add_middleware(SessionMiddleware, secret_key=instalacao.chave_da_sessao, https_only=instalacao.https_only, same_site='lax')
 

@@ -681,6 +681,29 @@ def teste_em_producao_a_documentacao_da_api_sai_do_ar(montar):
 
 
 
+def teste_arquivo_enviado_espera_em_disco_e_nao_na_memoria(bancada, ab1, monkeypatch):
+
+    from easycontig_web.web import rotas_de_envio_de_lote
+
+    em_disco = []
+
+    gravar = rotas_de_envio_de_lote.gravar
+
+    async def espiar(arquivos, *resto):
+
+        em_disco.extend(arquivo.file._rolled for arquivo in arquivos)
+
+        return await gravar(arquivos, *resto)
+
+    monkeypatch.setattr(rotas_de_envio_de_lote, 'gravar', espiar)
+
+    bancada.enviar_lote(bancada.entrar(), [('a.ab1', ab1['amostra12_F_BTF2.ab1'] + b'\0' * 70_000)])
+
+    assert em_disco == [True]
+
+
+
+
 def main():
 
     #* roda so este arquivo

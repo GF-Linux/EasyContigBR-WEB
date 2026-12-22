@@ -15,8 +15,9 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    # Pico medido em produção: 68 MB no web, 27 MB no trabalhador. O limite é
-    # folga larga, para um contêiner nunca tomar a memória dos outros. Três de
+    # Pico medido em produção: 68 MB no web, 27 MB no trabalhador. O limite existe
+    # para um contêiner nunca tomar a memória dos outros. Envio grande não fica na
+    # memória: o app o guarda em disco (MEMORIA_POR_ARQUIVO). Três de
     # 1 GB cabem nos 4 GB da VPS; subir TRABALHADORES pede refazer esta conta. memswap igual = sem swap.
     mem_limit: &memoria 1g
     memswap_limit: *memoria
