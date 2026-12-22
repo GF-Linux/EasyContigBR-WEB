@@ -29,6 +29,7 @@ O makeblastdb e pedido so pelo teste que monta de verdade (exigir_ferramenta): s
 import asyncio
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from pathlib import Path
 
@@ -969,6 +970,57 @@ def teste_o_teto_de_bancos_da_conta_orienta(montar):
     assert 'remova um antes de montar outro' in cliente.get('/bancos').text
 
     assert [e.apelido for e in bancada.instalacao.estante.meus_bancos(EMAIL)] == ['primeiro']
+
+
+
+
+def teste_uma_conta_monta_um_banco_proprio_por_vez(bancada, monkeypatch):
+
+    comecou, pode_terminar = threading.Event(), threading.Event()
+
+    def montar_devagar(id, fasta_texto):
+
+        comecou.set()
+
+        assert pode_terminar.wait(10)
+
+    monkeypatch.setattr(bancada.instalacao.estante, 'montar_do_usuario', montar_devagar)
+
+    codigos = []
+
+    with bancada.entrar() as cliente, ThreadPoolExecutor(1) as fio:  #* with: um laco so para todos os pedidos, como no servidor
+
+        primeiro = fio.submit(enviar_banco, cliente, 'a')
+
+        assert comecou.wait(10)
+
+        segundo = enviar_banco(cliente, 'b')
+
+        pode_terminar.set()
+
+        codigos = [primeiro.result().status_code, segundo.status_code, enviar_banco(cliente, 'c').status_code]
+
+    assert codigos == [303, 409, 303] and not bancada.instalacao.montando_banco
+
+
+
+
+def teste_montar_do_catalogo_ocupa_uma_vaga(montar, monkeypatch):
+
+    bancada = montar(MAX_PESADAS='1')
+
+    vistas = []
+
+    monkeypatch.setattr(bancada.instalacao.estante, 'montar', lambda banco_id, ncbi: vistas.append(bancada.instalacao.vagas_por_conta[EMAIL]))
+
+    cliente = bancada.entrar()
+
+    rota = f'/bancos/{CATALOGO[0].id}/montar'
+
+    with bancada.instalacao.vaga_pesada(OUTRO_EMAIL):
+        assert cliente.post(rota).status_code == 503
+
+    assert cliente.post(rota).status_code == 303 and vistas == [1]
 
 
 

@@ -153,6 +153,8 @@ class Instalacao:
 
         self.max_corpo = inteiro_do_ambiente('EASYCONTIG_MAX_CORPO', cfg.maximo_de_bytes + FOLGA_MULTIPART) if max_corpo is None else max_corpo
 
+        self.montando_banco = set()  #* e-mails com um banco proprio sendo montado agora: a cota e conferida antes de montar, entao e um de cada vez
+
         self.envios = {}  #* e-mail -> bytes de envio sendo recebidos agora
 
         self.tranca_dos_envios = threading.Lock()

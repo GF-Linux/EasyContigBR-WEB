@@ -146,7 +146,11 @@ def montar_banco(request: Request, banco_id: str):
         raise HTTPException(403, SO_ADMINISTRADOR_REMONTA)
 
     try:
-        instalacao.estante.montar(banco_id, instalacao.ncbi)
+        with instalacao.vaga_pesada(u.email):
+            instalacao.estante.montar(banco_id, instalacao.ncbi)
+
+    except HTTPException:
+        raise
 
     except BancoOcupado as erro:
         raise HTTPException(409, str(erro))
@@ -212,8 +216,13 @@ async def enviar_banco(request: Request, apelido: str = Form(...), fasta: Upload
 
     u = comum.exigir(request)
 
+    if u.email in instalacao.montando_banco:  #* sem await entre conferir e marcar: no laco do servidor ninguem entra no meio
+        raise HTTPException(409, 'já há um banco seu sendo montado; espere ele terminar e envie de novo')
+
     if not cabe_mais_um(request, instalacao.cotas.situacao(u.email)):
         return RedirectResponse('/bancos', status_code=303)
+
+    instalacao.montando_banco.add(u.email)
 
     try:
         banco_id = id_do_usuario(u.email, apelido.strip())
@@ -234,6 +243,9 @@ async def enviar_banco(request: Request, apelido: str = Form(...), fasta: Upload
 
     except Exception as erro:
         return falha_na_tela(request, erro, 'não foi possível montar o seu banco; tente de novo. O motivo completo está no log.')
+
+    finally:
+        instalacao.montando_banco.discard(u.email)
 
     return RedirectResponse('/bancos?feito=meu', status_code=303)
 
