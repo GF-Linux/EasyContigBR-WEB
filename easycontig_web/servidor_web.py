@@ -315,7 +315,10 @@ def quem_entrou(request):
     try:
         u = comum.usuario(request)
 
-    except Exception:
+    except Exception as erro:
+
+        REGISTRO.warning('não deu para conferir a sessão: %s: %s', type(erro).__name__, erro)
+
         return None
 
     return u.email if u else None
