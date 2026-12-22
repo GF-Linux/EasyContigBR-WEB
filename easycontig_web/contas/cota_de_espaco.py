@@ -14,7 +14,7 @@ mentiria.
 COMO FUNCIONA — o que entra na conta
 ====================================
 
-    cotas = Cotas(lotes, estante, cfg.pasta_de_lotes)       (uma vez; le os tetos do ambiente)
+    cotas = Cotas(lotes, arvores, estante, cfg.pasta_de_lotes)       (uma vez; le os tetos do ambiente)
          |     EASYCONTIG_MAX_LOTES_ATIVOS   10        corridas em recebendo/na_fila/rodando ao mesmo tempo
          |     EASYCONTIG_MAX_BYTES_CONTA    2 GiB     o acumulado da conta: ~3 200 pares de 650 KB ou ~80 corridas de 26 MB
          |     EASYCONTIG_MAX_BANCOS_CONTA   12        bancos proprios (nao expiram: a faxina so apaga lote)
