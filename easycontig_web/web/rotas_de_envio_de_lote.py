@@ -68,6 +68,8 @@ BRASILIA = timezone(timedelta(hours=-3))  #* o conteiner roda em UTC: sem isto, 
 
 PEDACO = MEGA  #* quanto le de cada arquivo por vez
 
+MAXIMO_POR_ARQUIVO = 5 * MEGA  #* medido em 1527 traces de producao: o maior tem 0,4 MB
+
 SEM_ESPACO = ('o servidor está sem espaço em disco — nada foi gravado. '
               'Não é a sua seleção, e reenviar não resolve: avise quem cuida do servidor.')
 
@@ -165,7 +167,7 @@ def abrir_lote(instalacao, email, nome, n_arquivos, referencia, bytes_previstos)
 
 async def gravar(arquivos, pasta_de_entrada, maximo_de_bytes):
 
-    #* grava cada arquivo pelo nome-base, 1 MiB por vez, somando; passou do teto do lote -> 413. devolve quantos gravou
+    #* grava cada arquivo pelo nome-base, 1 MiB por vez, somando; passou do teto do arquivo ou do lote -> 413. devolve quantos gravou
 
     total = 0
 
@@ -175,9 +177,16 @@ async def gravar(arquivos, pasta_de_entrada, maximo_de_bytes):
 
         with destino.open('wb') as saida:
 
+            do_arquivo = 0
+
             while pedaco := await arquivo.read(PEDACO):
 
                 total += len(pedaco)
+
+                do_arquivo += len(pedaco)
+
+                if do_arquivo > MAXIMO_POR_ARQUIVO:
+                    raise HTTPException(413, f'{destino.name} passa de {MAXIMO_POR_ARQUIVO // MEGA} MB; uma leitura Sanger tem menos de 1 MB. Tire esse arquivo e envie de novo')
 
                 if total > maximo_de_bytes:
                     raise HTTPException(413, f'corrida acima de {maximo_de_bytes // MEGA} MB')
