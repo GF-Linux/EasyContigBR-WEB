@@ -174,6 +174,8 @@ ESQUEMAS_DE_LINK = ('http', 'https')  #* os unicos esquemas que viram href: `jav
 
 ESQUEMA_NO_INICIO = re.compile(r'^([a-zA-Z][a-zA-Z0-9+.\-]*):')  #* `esquema:` no comeco, como a RFC 3986 define: distingue "digitou esquema" de "digitou so o host"
 
+TAMANHO_DO_DIGITADO = 10_000  #* letras lidas de cada lista (especies, marcadores, enderecos); a lista cheia nao chega a 3 mil
+
 MAX_LINKS = 8  #* enderecos de rede por perfil
 
 MAX_ITENS = 24  #* especies ou marcadores declarados: 200 especies deixa de ser portfolio e vira ruido para quem procura parceiro
@@ -219,7 +221,7 @@ def limpar_itens(texto):
     #* o portfolio digitado: um por linha OU separados por virgula/ponto-e-virgula — aceita os tres sem exigir sintaxe.
     #* nome de especie tem espaco no meio ("Babesia vogeli"): por isso NAO separa por espaco. repetidos (sem caixa) saem
 
-    bruto = (texto or '').replace(';', '\n').replace(',', '\n')
+    bruto = (texto or '')[:TAMANHO_DO_DIGITADO].replace(';', '\n').replace(',', '\n')
 
     vistos, saida = set(), []
 
@@ -268,7 +270,7 @@ def limpar_links(texto):
 
     saida, vistos = [], set()
 
-    for bruto in (texto or '').split():
+    for bruto in (texto or '')[:TAMANHO_DO_DIGITADO].split():
 
         esquema = ESQUEMA_NO_INICIO.match(bruto)
 

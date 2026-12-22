@@ -244,6 +244,17 @@ def teste_nome_em_branco_herda_o_que_a_pessoa_digitou_um_dia(perfis):
 
 
 
+def teste_lista_digitada_e_lida_so_ate_o_limite():
+
+    enchimento = ' ,' * perfil.TAMANHO_DO_DIGITADO
+
+    assert limpar_itens('Babesia vogeli' + enchimento + 'fim') == ['Babesia vogeli']
+
+    assert [link.url for link in limpar_links('github.com/a' + enchimento.replace(',', ' ') + 'orcid.org/b')] == ['https://github.com/a']
+
+
+
+
 def teste_foto_none_mantem_a_que_esta_la(perfis):
 
     perfis.salvar('a@ufrrj.br', nome='Ana', foto='abc.png')
