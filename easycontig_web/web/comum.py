@@ -57,6 +57,9 @@ POR QUE nao nasce classe
     uma vez; o resto sao funcoes de um request para um valor.
 """
 
+import logging
+import sqlite3
+
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -93,6 +96,8 @@ def decimal_brasileiro(valor):
 
 
 
+REGISTRO = logging.getLogger('easycontig.comum')
+
 TEMPLATES = Jinja2Templates(directory=str(PASTA_DE_TEMPLATES))
 
 TEMPLATES.env.filters['br'] = decimal_brasileiro
@@ -113,10 +118,47 @@ def usuario(request):
 
     #! a lista de quem pode entrar e conferida a CADA pedido, e nao so no login: o cookie vale 14 dias, e sem isto quem saiu
     #! da lista seguia entrando ate ele vencer
+    #* a resposta vale pelo pedido inteiro: quem sai enquanto um envio sobe em outra aba nao perde o envio
+
+    if not hasattr(request.state, 'usuario'):
+        request.state.usuario = conferir_usuario(request)
+
+    return request.state.usuario
+
+
+
+
+def conferir_usuario(request):
 
     u = autenticacao.usuario_da_sessao(request.session)
 
-    return u if u and autenticacao.dominio_ok(u.email, instalacao_de(request).cfg.dominio_permitido) else None
+    instalacao = instalacao_de(request)
+
+    if not u or not autenticacao.dominio_ok(u.email, instalacao.cfg.dominio_permitido):
+        return None
+
+    numero = request.session.get(autenticacao.NUMERO_CHAVE)
+
+    return u if numero and not instalacao.sessoes_encerradas.encerrada(numero) else None
+
+
+
+
+def encerrar_sessao(request):
+
+    #* sai da conta neste navegador e encerra o numero da sessao no banco.
+    #! o cookie sai primeiro, e banco que nao grava so vai para o log: a pessoa tem de conseguir sair sempre
+
+    numero = autenticacao.sair_da_sessao(request.session)
+
+    if not numero:
+        return
+
+    try:
+        instalacao_de(request).sessoes_encerradas.encerrar(numero)
+
+    except sqlite3.Error as erro:
+        REGISTRO.error('a sessão saiu do navegador, mas não foi encerrada no banco: %s', erro)
 
 
 

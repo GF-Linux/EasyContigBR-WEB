@@ -33,10 +33,10 @@ COMO FUNCIONA — a entrada
                 Usuario(email, nome=declarado ou local-part, nome_google=declarado)
                   |  dominio_ok?  nao -> recado
                   v
-                entrar_na_sessao(sessao, usuario)      grava {email, nome} no cookie assinado; nome_google fica FORA
+                entrar_na_sessao(sessao, usuario)      grava {email, nome} e o numero da sessao no cookie assinado; nome_google fica FORA
 
     usuario_da_sessao(sessao) -> Usuario ou None       (toda pagina; `Usuario(**dict)` monta a partir do cookie)
-    sair_da_sessao(sessao)
+    sair_da_sessao(sessao) -> o numero da sessao       (quem chama o entrega a SessoesEncerradas)
 
     dominio_ok: sem dominio configurado, qualquer conta entra (desenvolvimento). `*` = aberto POR ESCRITO.
     `ufrrj.br` cobre `lhv.ufrrj.br` (universidade reparte o e-mail por unidade) e NAO cobre `falso-ufrrj.br`;
@@ -129,6 +129,8 @@ from fastapi import HTTPException
 REGISTRO = logging.getLogger('easycontig.autenticacao')
 
 SESSAO_CHAVE = 'usuario'  #* a chave do cookie de sessao onde mora {email, nome}; NAO mudar: e o que ja esta no navegador de quem entrou
+
+NUMERO_CHAVE = 'sessao_id'  #! fora do dicionario do usuario: Usuario(**dados) recusaria um campo a mais
 
 ESTADO_CHAVE = 'oauth_estado'  #* onde a ida guarda o `state` que a volta confere
 
@@ -346,16 +348,22 @@ def usuario_da_sessao(sessao):
 
 def entrar_na_sessao(sessao, usuario):
 
-    #* grava so email e nome no cookie assinado; nome_google fica fora (ver Usuario)
+    #* grava so email e nome no cookie assinado; nome_google fica fora (ver Usuario). o numero e o que /sair encerra
 
     sessao[SESSAO_CHAVE] = {'email': usuario.email, 'nome': usuario.nome}
+
+    sessao[NUMERO_CHAVE] = secrets.token_urlsafe(16)
 
 
 
 
 def sair_da_sessao(sessao):
 
+    #* esvazia o cookie e devolve o numero da sessao, para quem chamou encerrar no banco
+
     sessao.pop(SESSAO_CHAVE, None)
+
+    return sessao.pop(NUMERO_CHAVE, '')
 
 
 

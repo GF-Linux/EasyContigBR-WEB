@@ -166,6 +166,8 @@ def entrar_dev(request: Request, email: str = Form(...), proximo: str = Form('')
 
         return RedirectResponse(f'/entrar{volta}', status_code=303)
 
+    comum.encerrar_sessao(request)  #* quem entra por cima de outra sessao deixa a anterior
+
     autenticacao.entrar_na_sessao(request.session, Usuario(email, nome=email.split('@')[0]))
 
     instalacao.perfis.garantir_registro(email)
@@ -235,6 +237,8 @@ def volta_google(request: Request, code: str = '', state: str = '', error: str =
 
         return RedirectResponse('/entrar', status_code=303)
 
+    comum.encerrar_sessao(request)
+
     autenticacao.entrar_na_sessao(request.session, u)
 
     instalacao.perfis.garantir_registro(u.email, u.nome_google)
@@ -249,7 +253,7 @@ def sair(request: Request):
 
     #* POST, nao GET: como GET, um <img src=".../sair"> em qualquer pagina derrubava a sessao de quem a abrisse
 
-    autenticacao.sair_da_sessao(request.session)
+    comum.encerrar_sessao(request)
 
     return RedirectResponse('/entrar?saiu=1', status_code=303)
 

@@ -364,6 +364,21 @@ def teste_a_pagina_do_lote_na_fila_abre_e_diz_a_situacao(bancada, ab1):
 
 
 
+def teste_o_envio_em_andamento_termina_mesmo_se_a_pessoa_sair(bancada, ab1, monkeypatch):
+
+    cliente = bancada.entrar()
+
+    numeros = bancada.instalacao.sessoes_encerradas
+
+    conferidas = []
+
+    monkeypatch.setattr(numeros, 'encerrada', lambda numero: bool(conferidas) or conferidas.append(numero))  #* a saida acontece logo depois da primeira conferencia
+
+    assert bancada.enviar_lote(cliente, um_par(ab1)) and len(conferidas) == 1
+
+
+
+
 def teste_apagar_o_lote_tira_a_pasta_e_a_linha(bancada, ab1):
 
     cliente = bancada.entrar()

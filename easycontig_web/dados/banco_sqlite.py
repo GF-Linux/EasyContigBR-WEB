@@ -209,6 +209,12 @@ CREATE TABLE IF NOT EXISTS pulso (
     visto_em    TEXT NOT NULL
 );
 
+-- o numero de cada sessao de que a pessoa saiu (ver sessoes_encerradas.py)
+CREATE TABLE IF NOT EXISTS sessoes_encerradas (
+    id           TEXT PRIMARY KEY,
+    encerrada_em TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS perfis (
     email        TEXT PRIMARY KEY,
     nome         TEXT NOT NULL DEFAULT '',

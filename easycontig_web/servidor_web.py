@@ -246,6 +246,9 @@ async def limite_de_leitura(request, call_next):
 
         if caminho not in POST_SEM_SESSAO and not tem_sessao(request):
 
+            if caminho == '/sair':
+                autenticacao.sair_da_sessao(request.session)  #! tem_sessao tambem e False quando o banco nao responde: o cookie sai assim mesmo
+
             if comum.quer_html(request):
 
                 #! sem ?proximo: o caminho de um POST (/lotes/x/apagar) aberto por GET, depois do login, daria um 405 cru.
@@ -312,7 +315,10 @@ def quem_entrou(request):
     try:
         u = comum.usuario(request)
 
-    except Exception:
+    except Exception as erro:
+
+        REGISTRO.warning('não deu para conferir a sessão: %s: %s', type(erro).__name__, erro)
+
         return None
 
     return u.email if u else None
