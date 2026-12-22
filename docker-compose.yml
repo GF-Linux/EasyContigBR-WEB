@@ -15,6 +15,11 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    # Pico medido em produção: 68 MB no web, 27 MB no trabalhador. O limite é
+    # folga larga, para um contêiner nunca tomar a memória dos outros. Três de
+    # 1 GB cabem nos 4 GB da VPS; subir TRABALHADORES pede refazer esta conta. memswap igual = sem swap.
+    mem_limit: &memoria 1g
+    memswap_limit: *memoria
     ports:
       - "127.0.0.1:8000:8000"   # atrás de um proxy reverso com TLS, nunca exposto direto
     environment: &ambiente
@@ -100,6 +105,8 @@ services:
   trabalhador:
     build: *build
     restart: unless-stopped
+    mem_limit: *memoria
+    memswap_limit: *memoria
     command: ["python", "-m", "easycontig_web.processamento.trabalhador_da_fila"]
     environment: *ambiente
     volumes: *volumes
