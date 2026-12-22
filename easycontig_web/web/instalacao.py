@@ -11,7 +11,7 @@ instalacao.py — tudo o que esta instalacao do EasyContig abre UMA vez e toda r
                                     |-- .pedidos    Pedidos(banco)                          pedidos de amostra entre labs
                                     |-- .estante    EstanteDeBancos(cfg.pasta_de_bancos)    bancos de referencia (catalogo e do usuario)
                                     |-- .ncbi       ClienteNcbi()                           UM cliente por instalacao (pausa entre pedidos e dele)
-                                    |-- .cotas      Cotas(lotes, estante, pasta_de_lotes)   espaco e corridas por conta
+                                    |-- .cotas      Cotas(lotes, arvores, estante, pasta_de_lotes)   espaco e corridas por conta
                                     |-- .limitador  Limitador()                             pedidos por minuto (login, envio, leitura, pedido, banco)
                                     |-- .vagas      BoundedSemaphore(max_pesadas)           quantas remontagens/consultas BLAST ao mesmo tempo
                                     |-- .administradores                                    e-mails de EASYCONTIG_ADMINS
@@ -142,7 +142,7 @@ class Instalacao:
 
         self.ncbi = ClienteNcbi()
 
-        self.cotas = Cotas(self.lotes, self.estante, cfg.pasta_de_lotes)
+        self.cotas = Cotas(self.lotes, self.arvores, self.estante, cfg.pasta_de_lotes)
 
         self.limitador = Limitador()
 

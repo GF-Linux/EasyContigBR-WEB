@@ -14,7 +14,7 @@ mentiria.
 COMO FUNCIONA — o que entra na conta
 ====================================
 
-    cotas = Cotas(lotes, estante, cfg.pasta_de_lotes)       (uma vez; le os tetos do ambiente)
+    cotas = Cotas(lotes, arvores, estante, cfg.pasta_de_lotes)       (uma vez; le os tetos do ambiente)
          |     EASYCONTIG_MAX_LOTES_ATIVOS   10        corridas em recebendo/na_fila/rodando ao mesmo tempo
          |     EASYCONTIG_MAX_BYTES_CONTA    2 GiB     o acumulado da conta: ~3 200 pares de 650 KB ou ~80 corridas de 26 MB
          |     EASYCONTIG_MAX_BANCOS_CONTA   12        bancos proprios (nao expiram: a faxina so apaga lote)
@@ -41,13 +41,13 @@ COMO USAR
 
     from easycontig_web.contas import cota_de_espaco
 
-    cotas = cota_de_espaco.Cotas(lotes, estante, cfg.pasta_de_lotes)
+    cotas = cota_de_espaco.Cotas(lotes, arvores, estante, cfg.pasta_de_lotes)
     cota = cotas.situacao(u.email)
     if not cota.pode_enviar:
         raise HTTPException(413, cota.motivo)
     lotes.novo_lote(..., teto_ativos=cotas.max_lotes_ativos, teto_bytes=cota.max_bytes_conta, usados_em_disco=cota.bytes_usados)
 
-    cota_de_espaco.Cotas(lotes, estante, pasta, max_lotes_ativos=1, max_bytes_conta=1000, max_bancos=0)   #* tetos a mao (testes)
+    cota_de_espaco.Cotas(lotes, arvores, estante, pasta, max_lotes_ativos=1, max_bytes_conta=1000, max_bancos=0)   #* tetos a mao (testes)
     cota_de_espaco.tamanho(1536 * 1024)                                                                 #* '1,5 MB'
 
     python -m easycontig_web.contas.cota_de_espaco      #* tetos em vigor e a situacao de uma conta
@@ -222,9 +222,11 @@ class Cotas:
     #* mede a conta contra os tetos; guarda o tamanho das corridas terminadas para nao percorrer o historico inteiro a cada visita
     #! medido em 06/08/2026: com 40 corridas de 80 arquivos guardadas, medir tudo no disco gastava 23 ms — 68% do tempo da pagina inicial
 
-    def __init__(self, lotes, estante, pasta_de_lotes, max_lotes_ativos=None, max_bytes_conta=None, max_bancos=None):
+    def __init__(self, lotes, arvores, estante, pasta_de_lotes, max_lotes_ativos=None, max_bytes_conta=None, max_bancos=None):
 
         self.lotes = lotes  #* FilaDeLotes
+
+        self.arvores = arvores  #* FilaDeArvores: a arvore e montada depois que a corrida termina, na pasta dela
 
         self.estante = estante  #* EstanteDeBancos: os bancos proprios entram na conta (nao expiram, entao tem de ser vistos)
 
@@ -236,10 +238,10 @@ class Cotas:
 
         self.max_bancos = teto_bancos_conta() if max_bancos is None else max_bancos
 
-        self.medidos = {}  #* lote_id -> bytes, so das corridas terminadas; a entrada vale enquanto a pasta existir
+        self.medidos = {}  #* lote_id -> (fim da ultima arvore, bytes), so das corridas terminadas; vale enquanto a pasta existir e nao terminar outra arvore
 
 
-    def bytes_do_lote(self, lote):
+    def bytes_do_lote(self, lote, fim_da_arvore=None):
 
         #* ativa: esta sendo escrita agora, mede toda vez. terminada: mede uma vez; a entrada so vale se a pasta AINDA existe
         #* (um os.stat, nao um walk), entao um lote apagado a mao some da conta na visita seguinte
@@ -255,10 +257,10 @@ class Cotas:
 
             return 0
 
-        if lote.id not in self.medidos:
-            self.medidos[lote.id] = bytes_da_pasta(raiz)
+        if self.medidos.get(lote.id, ('',))[0] != fim_da_arvore:
+            self.medidos[lote.id] = (fim_da_arvore, bytes_da_pasta(raiz))
 
-        return self.medidos[lote.id]
+        return self.medidos[lote.id][1]
 
 
     def situacao(self, email):
@@ -273,6 +275,8 @@ class Cotas:
         try:
             lotes = self.lotes.listar(dono=email, limite=0)
 
+            arvores = self.arvores.ultimo_fim_por_lote(email)
+
         except Exception as erro:
 
             REGISTRO.warning('a fila não respondeu ao medir a cota de %s (%s: %s); deixando enviar', email, type(erro).__name__, erro)
@@ -281,7 +285,7 @@ class Cotas:
 
         ativos = sum(1 for lote in lotes if lote.ativo)
 
-        usados = sum(self.bytes_do_lote(lote) for lote in lotes) + bytes_dos_bancos  #* TODAS as corridas, inclusive pronto e falhou: continuam ocupando
+        usados = sum(self.bytes_do_lote(lote, arvores.get(lote.id)) for lote in lotes) + bytes_dos_bancos  #* TODAS as corridas, inclusive pronto e falhou: continuam ocupando
 
         motivo = ''
 
@@ -307,6 +311,7 @@ def main():
 
     from easycontig_web import configuracao
     from easycontig_web.dados.banco_sqlite import BancoSqlite
+    from easycontig_web.processamento.fila_de_arvores import FilaDeArvores
     from easycontig_web.processamento.fila_de_lotes import FilaDeLotes
     from easycontig_web.processamento.executor_de_lote import estante_de_bancos
 
@@ -315,7 +320,9 @@ def main():
     if not cfg.caminho_do_sqlite.is_file():
         print(f'aviso: a fila ainda nao existe em {cfg.caminho_do_sqlite} (o servidor a cria ao subir); a conta sera medida so pelos bancos proprios')
 
-    cotas = Cotas(FilaDeLotes(BancoSqlite(cfg.caminho_do_sqlite)), estante_de_bancos(cfg), cfg.pasta_de_lotes)
+    banco = BancoSqlite(cfg.caminho_do_sqlite)
+
+    cotas = Cotas(FilaDeLotes(banco), FilaDeArvores(banco), estante_de_bancos(cfg), cfg.pasta_de_lotes)
 
     print(f'{cotas!r}')
 
