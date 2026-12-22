@@ -6,9 +6,11 @@ teste_backup.py — tools/backup.sh de ponta a ponta, sobre uma pasta de dados d
 Como root o script abre o banco com o usuario dono dos dados; isso so se ve rodando como root, e nao e conferido aqui.
 """
 
+import os
 import shutil
 import sqlite3
 import subprocess
+import time
 
 import pytest
 
@@ -42,11 +44,11 @@ def dados(tmp_path):
 
 
 
-def fazer_backup(dados):
+def fazer_backup(dados, **ambiente):
 
     destino = dados.parent / 'destino'
 
-    saida = subprocess.run(['bash', str(RAIZ / 'tools' / 'backup.sh'), str(dados), str(destino)], capture_output=True, text=True)
+    saida = subprocess.run(['bash', str(RAIZ / 'tools' / 'backup.sh'), str(dados), str(destino)], capture_output=True, text=True, env={**os.environ, **ambiente})
 
     return saida, sorted(destino.iterdir())
 
@@ -81,3 +83,35 @@ def teste_link_no_lugar_da_pasta_e_recusado(dados, tmp_path):
     saida, copias = fazer_backup(dados)
 
     assert saida.returncode == 1 and 'é um link' in saida.stderr and copias == []
+
+
+
+
+def teste_falha_no_meio_nao_deixa_pasta_com_cara_de_backup(dados, tmp_path):
+
+    (tmp_path / 'bin').mkdir()
+
+    falso = tmp_path / 'bin' / 'rsync'
+
+    falso.write_text('#!/bin/sh\nexit 24\n')
+
+    falso.chmod(0o755)
+
+    saida, copias = fazer_backup(dados, PATH=f'{falso.parent}:{os.environ["PATH"]}')
+
+    assert saida.returncode == 24 and copias == []
+
+
+
+
+def teste_o_segundo_backup_aproveita_os_arquivos_do_primeiro(dados):
+
+    fazer_backup(dados)
+
+    time.sleep(1.1)  #* o nome da pasta tem resolucao de segundo
+
+    saida, copias = fazer_backup(dados)
+
+    assert len(copias) == 2 and 'does not exist' not in saida.stderr
+
+    assert next(copias[1].glob('lotes/*/a.ab1')).stat().st_nlink == 2
