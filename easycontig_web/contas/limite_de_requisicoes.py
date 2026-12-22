@@ -88,6 +88,8 @@ O resto — ler o ambiente, descobrir o IP de origem — e texto em, texto fora,
 e fica funcao.
 """
 
+import ipaddress
+
 import os
 
 import threading
@@ -201,6 +203,27 @@ def ip_de_origem(request, confiaveis):
 
 
 
+def rede_de(endereco):
+
+    #* IPv4 fica como esta; IPv6 vira a rede /64, que e o que UM assinante recebe: contado inteiro, cada um dos 2**64 enderecos dele teria um teto proprio
+
+    try:
+        ip = ipaddress.ip_address(endereco)
+
+    except ValueError:
+        return endereco
+
+    if ip.version == 4:
+        return endereco
+
+    if ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+
+    return str(ipaddress.ip_network((int(ip), 64), strict=False))
+
+
+
+
 class Limitador:
 
     #* dono dos baldes: um deque de instantes por (regra, identidade), sob uma tranca
@@ -225,12 +248,13 @@ class Limitador:
         if quem:
             return 'u:' + quem
 
-        return 'ip:' + ip_de_origem(request, self.proxies)
+        return 'ip:' + rede_de(ip_de_origem(request, self.proxies))
 
 
-    def conferir(self, nome, request, quem=None, agora=None):
+    def conferir(self, nome, request, quem=None, agora=None, conta=''):
 
         #* levanta HTTPException 429 se estourou; silencioso quando cabe. Regra desconhecida ou desligada (0) passa direto
+        #* `conta` separa a contagem de uma acao que usa o mesmo teto de outra: a volta do Google nao disputa com a ida
         #* `agora` so os testes passam, para andar o relogio sem esperar
 
         regra = self.regras.get(nome)
@@ -240,7 +264,7 @@ class Limitador:
 
         agora = time.monotonic() if agora is None else agora
 
-        balde = (nome, self.identidade(request, quem))
+        balde = (nome, conta + self.identidade(request, quem))
 
         with self.tranca:
 
