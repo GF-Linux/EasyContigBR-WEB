@@ -52,12 +52,12 @@ afrouxam, cada uma no tamanho que a própria aplicação já cobra:
 
 | rota | nginx | o que o app cobra |
 |---|---|---|
-| `location = /lotes` | `512m` | `EASYCONTIG_MAX_BYTES`, 300 MB + folga de multipart |
+| `location = /lotes` | `320m` | `EASYCONTIG_MAX_BYTES`, 300 MB + folga de multipart |
 | `location = /bancos/meu` | `32m` | recusa FASTA acima de 20 MB |
 | `location = /perfil` | `8m` | recusa foto acima de 2 MB |
 | todo o resto | `2m` | e `/entrar`, que não exige sessão, recusa em 64 KB |
 
-O motivo de não deixar `512m` valendo para tudo: `POST /entrar` é o único POST
+O motivo de não deixar `320m` valendo para tudo: `POST /entrar` é o único POST
 que um anônimo alcança, e com o teto largo ele mandava ~330 partes de quase
 1 MiB que o parser do FastAPI segurava em RAM antes de a rota poder recusar —
 alguns pedidos simultâneos e o OOM killer do host derrubava o que estivesse pela
