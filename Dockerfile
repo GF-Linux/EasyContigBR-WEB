@@ -67,7 +67,7 @@ RUN python -c "import pathlib, tomllib, sys; \
     modulos = tomllib.loads(pathlib.Path('pyproject.toml').read_text())['tool']['setuptools']['py-modules']; \
     caminhos = [modulo + '.py' for modulo in modulos] + ['easycontig_web/templates/base.html', 'easycontig_web/estatico/oficina.js']; \
     faltam = [caminho for caminho in caminhos if not pathlib.Path(caminho).is_file()]; \
-    sys.exit('FALHOU: nao estao aqui, e nao sao versionados: ' + ', '.join(faltam) + '. Rode tools/enviar_privado.sh da maquina de desenvolvimento para esta antes de construir a imagem.' if faltam else 0)"
+    sys.exit('FALHOU: nao estao aqui, e nao sao versionados: ' + ', '.join(faltam) + '. Rode tools/enviar_privado.sh <destino>, da maquina de desenvolvimento para esta, antes de construir a imagem.' if faltam else 0)"
 
 # As versões exatas moram no restricoes.txt: sem ele, cada `--build` podia trazer
 # um FastAPI ou um Biopython diferente do que foi testado.
