@@ -33,10 +33,9 @@
 # COMO USAR
 # =========
 #
-#     ./tools/enviar_privado.sh                             # daqui para vps-easycontig:/opt/easycontig
-#     ./tools/enviar_privado.sh vps-easycontig:/opt/easycontig
-#     ./tools/enviar_privado.sh /caminho/local              # para uma pasta desta maquina (teste)
-#     CONFERIR=0 ./tools/enviar_privado.sh ...              # pula a contagem do outro lado
+#     ./tools/enviar_privado.sh vps-easycontig:/opt/easycontig   # daqui para a VPS. O destino e obrigatorio
+#     ./tools/enviar_privado.sh /caminho/local                   # para uma pasta desta maquina (teste)
+#     CONFERIR=0 ./tools/enviar_privado.sh ...                   # pula a contagem do outro lado
 #
 #     na VPS, depois:
 #     cd /opt/easycontig && git pull && docker compose up -d --build
@@ -47,7 +46,7 @@
 #
 set -euo pipefail
 
-DESTINO="${1:-vps-easycontig:/opt/easycontig}"
+DESTINO="${1:?uso: enviar_privado.sh <destino>, por exemplo vps-easycontig:/opt/easycontig}"  #! sem destino padrao: a mensagem do Dockerfile manda rodar este script, e quem o rodasse sem argumento numa copia de teste gravaria na VPS
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  #* a raiz do repositorio, seja de onde for que chamaram
 
