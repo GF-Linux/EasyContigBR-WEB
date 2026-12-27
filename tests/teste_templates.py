@@ -291,6 +291,8 @@ def teste_o_favicon_existe_e_a_pagina_o_declara(bancada):
 
     assert resposta.content.lstrip().startswith((b'<?xml', b'<svg'))
 
+    assert b'xmlns="http://www.w3.org/2000/svg"' in resposta.content, 'sem o xmlns o navegador mostra o texto do arquivo, e nao o desenho'
+
     assert 'rel="icon" href="/estatico/favicon.svg"' in cliente.get('/entrar').text
 
 
