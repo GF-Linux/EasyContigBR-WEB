@@ -24,6 +24,7 @@
 #        e que o destino E o repositorio             sem pyproject.toml e easycontig_web/ la -> FALHOU, sai com 1
 #     1. rsync dos .py da raiz                     so os arquivos, sem entrar em pasta nenhuma
 #     2. rsync de templates/ e estatico/           --delete: template apagado aqui some de la tambem
+#        o oficina.js vai SEM o comentario do topo    ele descreve a estrutura e o site o entrega sem login
 #     3. confere do outro lado                     conta os arquivos que chegaram; divergiu -> FALHOU, sai com 1
 #
 #     O que este script NUNCA toca: o .env da VPS, a pasta de dados
@@ -43,6 +44,7 @@
 #     para popular um clone NOVO (o caminho inverso), sem script:
 #     rsync -a vps-easycontig:/opt/easycontig/'*.py' .
 #     rsync -a vps-easycontig:/opt/easycontig/easycontig_web/{templates,estatico} easycontig_web/
+#     ⚠️ o oficina.js que vem de la esta sem a documentacao do topo: nao o ponha por cima do original
 #
 set -euo pipefail
 
@@ -96,6 +98,25 @@ if [ "$e_repositorio" = '0' ]; then
   exit 1
 fi
 
+temporaria="$(mktemp -d)"  #! 0c. o estatico sai de uma copia: o oficina.js daqui e a unica copia da documentacao dele, e nunca e alterado
+
+trap 'rm -rf "$temporaria"' EXIT
+
+cp -aL "$RAIZ/easycontig_web/estatico" "$temporaria/"  #! -L: sem ele uma pasta que e link levaria o awk abaixo a escrever no original
+
+oficina="$temporaria/estatico/oficina.js"
+
+awk 'NR == 1 && /^\/\*/ { dentro = 1 }
+     dentro { if (sub(/^.*\*\//, "")) { dentro = 0; pular = 1 } else next }
+     pular && /^[[:space:]]*$/ { next }
+     { pular = 0; print }
+     END { exit dentro }' "$RAIZ/easycontig_web/estatico/oficina.js" > "$oficina" || {
+  echo "  FALHOU: o comentario do topo do oficina.js nao fecha; nada foi enviado" >&2
+  exit 1
+}
+
+touch -r "$RAIZ/easycontig_web/estatico/oficina.js" "$oficina"  #* mesma data: sem isto o rsync o mandaria de novo a cada envio
+
 echo "[$(date -Is)] enviando o nucleo e o front de $RAIZ → $DESTINO"
 
 n_nucleo="${#NUCLEO[@]}"
@@ -110,7 +131,7 @@ n_estatico="$(ls -1 "$RAIZ/easycontig_web/estatico" | wc -l)"
 
 rsync -a --delete "$RAIZ/easycontig_web/templates/" "$DESTINO/easycontig_web/templates/"  #! 2. --delete aqui e de proposito: template renomeado deixaria o antigo na VPS, e o Jinja serviria o velho para quem soubesse a URL
 
-rsync -a --delete "$RAIZ/easycontig_web/estatico/" "$DESTINO/easycontig_web/estatico/"
+rsync -a --delete "$temporaria/estatico/" "$DESTINO/easycontig_web/estatico/"
 
 echo "  front: $n_templates template(s), $n_estatico estatico(s)"
 
