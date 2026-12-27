@@ -44,7 +44,7 @@ def teste_sem_destino_recusa_antes_de_chamar_a_rede(tmp_path):
 
 
 
-def _enviar(tmp_path, oficina):
+def _enviar(tmp_path, oficina, por_link=False):
 
     #* uma origem de mentira com o script de verdade: um modulo, um template e o estatico
 
@@ -65,6 +65,12 @@ def _enviar(tmp_path, oficina):
     (origem / 'easycontig_web' / 'estatico' / 'favicon.svg').write_text('<svg/>')
 
     (origem / 'easycontig_web' / 'estatico' / 'oficina.js').write_text(oficina, encoding='utf-8')
+
+    if por_link:
+
+        verdadeira = (origem / 'easycontig_web' / 'estatico').rename(tmp_path / 'estatico-de-verdade')
+
+        (origem / 'easycontig_web' / 'estatico').symlink_to(verdadeira)
 
     saida = subprocess.run(['bash', str(origem / 'tools' / 'enviar_privado.sh'), str(destino)], capture_output=True, text=True, env={**os.environ, 'TMPDIR': str(tmp_path)})
 
@@ -88,6 +94,18 @@ def teste_o_oficina_chega_sem_o_comentario_do_topo(tmp_path, topo):
     assert (destino / 'easycontig_web' / 'estatico' / 'oficina.js').read_text(encoding='utf-8') == CODIGO
 
     assert (destino / 'easycontig_web' / 'estatico' / 'favicon.svg').read_text() == '<svg/>'
+
+
+
+
+@pytest.mark.skipif(not shutil.which('rsync'), reason='rsync não instalado')
+def teste_pasta_que_e_link_nao_zera_o_original(tmp_path):
+
+    saida, destino = _enviar(tmp_path, PLANTA + CODIGO, por_link=True)
+
+    assert saida.returncode == 0, saida.stderr
+
+    assert (destino / 'easycontig_web' / 'estatico' / 'oficina.js').read_text(encoding='utf-8') == CODIGO
 
 
 

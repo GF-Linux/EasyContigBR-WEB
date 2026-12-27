@@ -102,7 +102,7 @@ temporaria="$(mktemp -d)"  #! 0c. o estatico sai de uma copia: o oficina.js daqu
 
 trap 'rm -rf "$temporaria"' EXIT
 
-cp -a "$RAIZ/easycontig_web/estatico" "$temporaria/"
+cp -aL "$RAIZ/easycontig_web/estatico" "$temporaria/"  #! -L: sem ele uma pasta que e link levaria o awk abaixo a escrever no original
 
 oficina="$temporaria/estatico/oficina.js"
 
