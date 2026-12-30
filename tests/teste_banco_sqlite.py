@@ -41,7 +41,7 @@ CREATE TABLE lotes (
     terminado_em TEXT
 );
 INSERT INTO lotes (id, dono, nome, status, n_arquivos, criado_em)
-VALUES ('velho', 'maristela@ufrrj.br', 'F13719', 'pronto', 80, '2026-07-30T10:00:00+00:00');
+VALUES ('velho', 'exemplo@ufrrj.br', 'F13719', 'pronto', 80, '2026-07-30T10:00:00+00:00');
 """  #* o fila.sqlite3 como saiu da VPS em julho de 2026: sem referencia, sem trabalhador, sem bytes, versao 0
 
 PERFIS_V4 = """
@@ -58,7 +58,7 @@ CREATE TABLE perfis (
     links TEXT NOT NULL DEFAULT '[]'
 );
 INSERT INTO perfis (email, nome) VALUES ('g.freitas@ufrrj.br', 'Gustavo');
-INSERT INTO perfis (email, nome) VALUES ('m.peckle@ufrrj.br', 'Maristela');
+INSERT INTO perfis (email, nome) VALUES ('m.exemplo@ufrrj.br', 'Maristela');
 PRAGMA user_version = 4;
 """  #* perfis de antes da chave publica (v5): dois laboratorios cadastrados e nenhuma chave
 
@@ -137,7 +137,7 @@ def teste_banco_antigo_ganha_as_colunas_sem_perder_a_corrida(tmp_path):
 
     velho = FilaDeLotes(banco).pegar('velho')
 
-    assert velho is not None and velho.dono == 'maristela@ufrrj.br' and velho.nome == 'F13719' and velho.n_arquivos == 80
+    assert velho is not None and velho.dono == 'exemplo@ufrrj.br' and velho.nome == 'F13719' and velho.n_arquivos == 80
 
 
 
@@ -257,7 +257,7 @@ def teste_v5_sorteia_chave_para_os_perfis_que_ja_existiam(tmp_path):
 
     assert len(chaves) == 2 and all(chaves) and len(set(chaves)) == 2, chaves
 
-    assert Perfis(banco).email_da_chave(chaves[0]) in ('g.freitas@ufrrj.br', 'm.peckle@ufrrj.br')
+    assert Perfis(banco).email_da_chave(chaves[0]) in ('g.freitas@ufrrj.br', 'm.exemplo@ufrrj.br')
 
     assert lotes_no(banco.caminho) == ['velho']
 

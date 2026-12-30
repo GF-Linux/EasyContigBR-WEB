@@ -608,11 +608,11 @@ def teste_nome_declarado_pelo_provedor_entra_no_cadastro(bancada):
 
     cliente = bancada.entrar()
 
-    bancada.instalacao.perfis.garantir_registro('maristela@ufrrj.br', 'Maristela Peckle')
+    bancada.instalacao.perfis.garantir_registro('exemplo@ufrrj.br', 'Maristela Peckle')
 
     html = cartoes(cliente.get('/labs').text)
 
-    assert 'Maristela Peckle' in html and 'maristela@ufrrj.br' not in html, 'o e-mail foi para a tela'
+    assert 'Maristela Peckle' in html and 'exemplo@ufrrj.br' not in html, 'o e-mail foi para a tela'
 
 
 

@@ -18,7 +18,7 @@ O QUE SE PROTEGE
   5. o teto de pendentes por par conta o que esta VIVO na caixa de quem recebe — o teto de taxa conta por hora e esquece.
 
 O local-part NAO e o nome de exibicao de proposito: com `maristela@...` e o cartao dizendo "Maristela Peckle", procurar
-"maristela" no HTML acusaria vazamento onde ha so o nome declarado. Com `m.peckle@...`, "m.peckle" SO pode ter vindo do e-mail.
+"maristela" no HTML acusaria vazamento onde ha so o nome declarado. Com `m.exemplo@...`, "m.exemplo" SO pode ter vindo do e-mail.
 """
 
 import hashlib
@@ -31,9 +31,9 @@ from easycontig_web.dados.pedidos_entre_labs import ACEITO, CANCELADO, MAX_ITENS
 
 GUSTAVO = 'g.freitas@ufrrj.br'
 
-MARISTELA = 'm.peckle@ufrrj.br'
+MARISTELA = 'm.exemplo@ufrrj.br'
 
-LOCAL_GUSTAVO, LOCAL_MARISTELA = 'g.freitas', 'm.peckle'
+LOCAL_GUSTAVO, LOCAL_MARISTELA = 'g.freitas', 'm.exemplo'
 
 MOTIVO = 'Preciso de controle positivo para padronizar o 16S.'
 
