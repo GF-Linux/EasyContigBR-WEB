@@ -239,7 +239,7 @@ def teste_espaco_da_conta_normaliza_o_email():
 
     #* e o e-mail nunca aparece no nome da pasta
 
-    assert 'maristela' not in espaco_da_conta('maristela@ufrrj.br') and 'ufrrj' not in id_do_usuario('maristela@ufrrj.br', 'refs')
+    assert 'exemplo' not in espaco_da_conta('exemplo@ufrrj.br') and 'ufrrj' not in id_do_usuario('exemplo@ufrrj.br', 'refs')
 
     assert id_do_usuario('A@UFRRJ.BR', 'refs') == id_do_usuario('a@ufrrj.br', 'refs')
 
